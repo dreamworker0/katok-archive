@@ -82,8 +82,12 @@ function writeState(keys, file) {
   fs.writeFileSync(p, JSON.stringify({ at: new Date().toISOString(), notified: keys.slice().sort() }, null, 2), "utf8");
 }
 
+/** '11월 26일 19:18' — 알림 한 줄에 들어갈 만큼만. 연도·초는 뺀다(신청은 막 들어온 것이다). */
 function fmt(ms) {
-  return ms === null ? "시각 모름" : new Date(ms).toLocaleString("ko-KR", { hour12: false });
+  if (ms === null) return "시각 모름";
+  const d = new Date(ms);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function buildClaimNotice(fresh, pending, host) {
@@ -182,7 +186,7 @@ function start(db, { say, dry = false, backoff, file, cfg, send, onSettled } = {
   watch();
 }
 
-module.exports = { keyOf, claimsFrom, buildClaimNotice, checkClaims, start, STATE, MAX_LINES };
+module.exports = { keyOf, claimsFrom, buildClaimNotice, checkClaims, start, fmt, STATE, MAX_LINES };
 
 if (require.main === module) {
   const admin = require("firebase-admin");

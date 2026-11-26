@@ -168,3 +168,11 @@ test("감시에 얹은 리스너: 신청이 들어온 스냅샷마다 한 번, �
   assert.equal(r.sent.length, 1);
   assert.match(r.sent[0], /새 열람 신청 1건/);
 });
+
+test("신청 시각은 '11월 26일 19:18' 처럼 짧게 — 연도·초는 뺀다", () => {
+  const ms = new Date(2026, 10, 26, 19, 8, 36).getTime();
+  assert.equal(ca.fmt(ms), "11월 26일 19:08");
+  assert.equal(ca.fmt(null), "시각 모름");
+  const text = ca.buildClaimNotice([{ email: A, at: ms }], 1, "PC");
+  assert.match(text, /te\*\*\*@example\.org · 11월 26일 19:08\n/);
+});
