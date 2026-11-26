@@ -5,8 +5,10 @@
     "discord_webhook: 디스코드 채널 설정 > 연동 > 웹후크 에서 만든 주소.",
     "notify_on: 어느 결과를 보낼지. 기본은 failed 만 — 매일 성공이 오면 그 채널은",
     "곧 읽지 않는 채널이 되고, 그러면 실패도 같이 묻힌다.",
-    "환경 변수 KATOK_NOTIFY_WEBHOOK 이 있으면 파일보다 앞선다."
+    "환경 변수 KATOK_NOTIFY_WEBHOOK 이 있으면 파일보다 앞선다.",
+    "claim_alert: 새 열람 신청 알림(claim_alert.js). 적지 않으면 켜짐, false 면 꺼짐."
   ],
+  "claim_alert": true,
   "discord_webhook": "https://discord.com/api/webhooks/000000000000000000/xxxxxxxx",
   "notify_on": ["failed"]
 }

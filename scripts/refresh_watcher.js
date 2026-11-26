@@ -24,6 +24,7 @@
  *   이 PC 에 늘 붙어 있는 리스너가 여기뿐이라 얹었다. 자세한 것은 admin_alert.js.
  *   검색창의 'AI에게 물어보기' 질문(asks)도 같은 이유로 여기서 듣는다 — ask_worker.js.
  *   밤 갱신 기록(settings/lastRun)이 27시간 넘게 비면 디스코드로 알린다 — missed_run.js.
+ *   새 열람 신청(claims)이 들어오면 디스코드로 알린다 — claim_alert.js.
  *
  * 이 스크립트가 하지 않는 일
  *   - 요청을 만들지 않는다. 만드는 것은 requestRefresh Function 뿐이다.
@@ -45,6 +46,7 @@ const KEY = require("./sa_key");   // 프로젝트 밖으로 옮겼다 — sa_ke
 const adminAlert = require("./admin_alert");
 const askWorker = require("./ask_worker");
 const missedRun = require("./missed_run");
+const claimAlert = require("./claim_alert");
 const LOG_DIR = path.join(ROOT, "logs");
 const PROJECT_ID = "katok-crawling-project";
 
@@ -438,6 +440,9 @@ async function main() {
     // 밤 갱신이 아예 안 돈 날 — 실패 알림은 run_daily 가 끝까지 와야 가므로, 예약
     // 작업이 안 떴거나 시간 제한에 죽은 날은 여기서 본다 (missed_run.js 머리말).
     missedRun.start(admin.firestore(), { say, dry: DRY });
+
+    // 새 열람 신청 — 관리 탭을 열기 전에 관리자가 알도록 (claim_alert.js 머리말).
+    claimAlert.start(admin.firestore(), { say, dry: DRY });
   }
 
   process.on("SIGINT", () => stop(0, "종료 신호 — 감시를 멈춥니다."));

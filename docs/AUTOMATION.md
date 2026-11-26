@@ -81,6 +81,7 @@ Firestore 적재 → 테스트까지 자동으로 진행된다.
 | `scripts/refresh_watcher.js` | 관리 탭의 '지금 갱신' 을 받아 위를 실행 (상주) |
 | `scripts/report_run.js` | 갱신 결과를 `settings/lastRun` 에 남겨 관리 탭에 보이게 하고, 실패는 디스코드로 알린다 |
 | `scripts/missed_run.js` | 밤 갱신 기록이 27시간 넘게 비면 디스코드로 알린다 (갱신감시 안에서) |
+| `scripts/claim_alert.js` | 새 열람 신청(`claims`)이 들어오면 디스코드로 알린다 (갱신감시 안에서) |
 | `scripts/prune_workspace.py` | 로그·스크린샷·백업 마름질 (자산 중복은 손으로만) |
 | `scripts/llm.py` | `claude -p` 호출과 응답 읽기 — 일곱 모듈 공용 |
 | `scripts/tag_surgery.py` | 태그 수술 넷이 함께 쓰는 골격 (백업하고 적용) |
@@ -448,6 +449,30 @@ stderr 를 오류로 승격시키지 않는다 — 알림을 남기려는 코드
 
 손으로 확인: `node scripts/missed_run.js --dry-run`. 고치면 예약 작업
 '카톡아카이브-갱신감시' 를 다시 시작해야 반영된다. 검증: `tests/missed_run.test.js`.
+
+### 새 열람 신청도 알린다 (2026-11-26)
+
+웹의 '열람 신청' 은 `claims/{이메일}` 문서 하나를 쓰고 끝난다. 그것을 보는 곳은
+관리 탭의 '열람 신청 N건' 카드뿐이라, 관리자가 탭을 열기 전에는 신청자가 하염없이
+기다렸다.
+
+`scripts/claim_alert.js` 가 갱신감시 안에서 `claims` 를 듣고(onSnapshot, 즉시),
+처음 보는 신청이 있으면 디스코드로 한 줄 보낸다.
+
+- 같은 신청은 한 번만 — 알린 것을 `output/claim-alert.json` 에 해시로 적는다.
+  '이름 수정' 으로 문서를 다시 써도 같은 신청이다. 승인·반려로 문서가 사라지면
+  기록에서도 빠져, 그 사람이 다시 신청하면 새로 알린다.
+- 알림에는 가린 이메일(앞 두 글자 + 도메인)·신청 시각·대기 건수만 싣는다.
+  대화방 이름·구글 이름은 싣지 않는다 — 관리 탭에서 본다.
+- 못 보냈으면 적지 않고 10분 뒤 다시 보낸다.
+- 켜고 끄기: 웹훅이 있으면 켜진다. 끄려면 `config/notify.json` 에
+  `"claim_alert": false`. `notify_on` 과는 따로 논다. 꺼 둔 동안 온 신청은 알린 것으로
+  적어 두어, 다시 켰을 때 묵은 신청이 쏟아지지 않는다.
+- PC 가 꺼져 있는 동안은 못 알린다. 다시 켜져 붙는 순간 쌓인 신청을 한 번에 알린다.
+
+손으로 확인: `node scripts/claim_alert.js --dry-run`. 고치면 예약 작업
+'카톡아카이브-갱신감시' 를 다시 시작해야 반영된다. 검증: `tests/claim_alert.test.js`
+(실제 웹훅은 `KATOK_NOTIFY_WEBHOOK=nope` 로 막고 돌린다).
 
 ## 개인정보 가리기 (2026-07-30)
 

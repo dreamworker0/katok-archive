@@ -64,7 +64,8 @@ function loadNotifyConfig(file) {
   const url = process.env.KATOK_NOTIFY_WEBHOOK || cfg.discord_webhook || "";
   if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//.test(url)) return null;
   const on = Array.isArray(cfg.notify_on) && cfg.notify_on.length ? cfg.notify_on : ["failed"];
-  return { url, on };
+  // 열람 신청 알림(claim_alert.js)은 갱신 성패와 다른 갈래라 따로 끈다. 적지 않으면 켜짐.
+  return { url, on, claims: cfg.claim_alert !== false };
 }
 
 /** 디스코드 한 줄. 로그 경로까지 적어 아침에 어디를 열지 바로 알게 한다. */
