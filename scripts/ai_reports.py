@@ -69,7 +69,8 @@ SEARCH_TIMEOUT_SEC = 420
 # 근거 찾기 모델(agy). 2026-10-14 에 gemini-3.7-flash-high 에서 바꿨다. 같은 질문에
 # medium 은 40초, high 는 82초였고 high 는 중계 주소 옆에 **원 사이트 주소**를
 # 함께 댔다 — 2번 걸음에서 열리는 근거가 그만큼 는다.
-SEARCH_MODEL = "gemini-4-argon-high"
+# 2026-11-26 사용자 요청으로 gemini-4-argon-high 에서 Neon 으로 바꿨다(같은 high 단계).
+SEARCH_MODEL = "gemini-4-neon-high"
 
 # agy 가 실패하면(죽음·시간 초과·Gemini 필터·검사 불통과) 이것으로 대신 찾는다.
 FALLBACK_SEARCH_MODEL = "sonnet"

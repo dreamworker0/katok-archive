@@ -208,7 +208,8 @@ python -m scripts.classify_unsorted --rewrite-unstructured 5
 |---|---|---|
 | 08-27 ~ 10-02 | agy 기본 에이전트(gemini-3.7-flash-high) | 한국어 자료를 잘 찾는다 |
 | 10-03 ~ 10-13 | claude 웹 검색(sonnet) | agy 기본 에이전트는 `--sandbox` 여도 경로만 주면 어떤 파일이든 읽었다(실측) |
-| 10-14 ~ | agy **검색 전용 에이전트**(gemini-4-argon-high), 실패하면 claude 웹 검색 | 도구를 search_web 하나로 줄이는 길을 실측으로 확인 |
+| 10-14 ~ 11-25 | agy **검색 전용 에이전트**(gemini-4-argon-high), 실패하면 claude 웹 검색 | 도구를 search_web 하나로 줄이는 길을 실측으로 확인 |
+| 11-26 ~ | 같은 에이전트, 모델만 gemini-4-neon-high | 사용자 요청. agy 1.5.17 에서 실제 호출로 에이전트·도구 검사 통과 확인 |
 
 agy 에는 도구를 끄는 **실행 옵션이 지금도 없다**. 끄는 자리는 사용자 정의
 에이전트 정의(`excludeDefaultComponents: true` + `tools: [search_web]`) 하나다.
