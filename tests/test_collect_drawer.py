@@ -76,6 +76,37 @@ class PlaceDocumentsTests(unittest.TestCase):
         self.assertEqual(self._placed(), ["자료.hwpx"])
         self.assertEqual(added, 1)
 
+    def test_marker_that_is_part_of_the_shared_name_is_kept(self):
+        """대화에도 '파일: 매뉴얼 (2).pdf' 로 남았으면 그 꼬리는 원래 이름이다.
+
+        실측 2026-11-27: 떼어서 '매뉴얼.pdf' 로 놓는 바람에 매일 밤 받고도 안 붙었다.
+        """
+        items = [self._incoming_file("매뉴얼 (2).pdf", b"%PDF manual")]
+
+        added, _ = collect_drawer.place_documents(
+            items, dry_run=False, shared_names={"매뉴얼 (2).pdf"})
+
+        self.assertEqual(self._placed(), ["매뉴얼 (2).pdf"])
+        self.assertEqual(added, 1)
+
+    def test_resave_marker_is_still_dropped_when_only_the_plain_name_was_shared(self):
+        items = [self._incoming_file("매뉴얼 (1).pdf", b"%PDF manual")]
+
+        collect_drawer.place_documents(
+            items, dry_run=False, shared_names={"매뉴얼.pdf"})
+
+        self.assertEqual(self._placed(), ["매뉴얼.pdf"])
+
+    def test_shared_names_are_read_from_file_messages(self):
+        messages = self._tmp / "messages.jsonl"
+        messages.write_text(
+            '{"id": "msg-1", "kind": "file", "text": "파일: 매뉴얼 (2).pdf"}\n'
+            '{"id": "msg-2", "kind": "text", "text": "파일: 아님.pdf"}\n',
+            encoding="utf-8",
+        )
+
+        self.assertEqual(collect_drawer.shared_file_names(messages), {"매뉴얼 (2).pdf"})
+
     def test_same_content_already_in_archive_is_not_added_again(self):
         (self._files / "보고서.pdf").write_bytes(b"same")
         items = [self._incoming_file("보고서 (1).pdf", b"same")]

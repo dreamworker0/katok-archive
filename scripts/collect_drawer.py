@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -37,6 +38,7 @@ from scripts.import_images import (
 ROOT = Path(__file__).resolve().parent.parent
 FILES_DIR = ROOT / "assets" / "files"
 IMAGES_MANIFEST = ROOT / "output" / "images.jsonl"
+MESSAGES = ROOT / "output" / "messages.jsonl"
 INBOX = ROOT / "inbox" / "drawer"
 
 # 목록은 import_images 한 곳에서 가져온다. 두 벌로 두면 갈라지고, 갈라지면
@@ -108,11 +110,35 @@ def stash(save_dir: Path, day: str, dry_run: bool) -> list[tuple[Path, str]]:
     return moved
 
 
-def place_documents(items: list[tuple[Path, str]], dry_run: bool) -> tuple[int, int]:
+def shared_file_names(messages_path: Path = MESSAGES) -> set[str]:
+    """대화에 '파일: <이름>' 으로 올라온 이름들 — build_file_manifest 가 잇는 기준."""
+    if not messages_path.is_file():
+        return set()
+    from scripts.build_file_manifest import filename_of
+
+    names: set[str] = set()
+    for line in messages_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        message = json.loads(line)
+        if message.get("kind") == "file":
+            names.add(filename_of(message))
+    return names
+
+
+def place_documents(
+    items: list[tuple[Path, str]],
+    dry_run: bool,
+    shared_names: set[str] | None = None,
+) -> tuple[int, int]:
     """문서·압축파일을 assets/files/ 에 **원래 이름으로** 놓는다.
+
+    shared_names 는 대화에 올라온 파일 이름들이다. 받은 이름이 거기 있으면
+    ' (2)' 같은 꼬리도 원래 이름의 일부로 본다(_place_for 참고).
 
     (새로 놓은 수, 이미 있던 수)
     """
+    shared_names = shared_names or set()
     docs = [(p, name) for p, name in items if not is_chat_media(name)]
     if not docs:
         return 0, 0
@@ -125,7 +151,7 @@ def place_documents(items: list[tuple[Path, str]], dry_run: bool) -> tuple[int, 
     claimed: dict[Path, str] = {}
     for src, name in docs:
         digest = _digest(src)
-        dst = _place_for(src, name, digest, claimed)
+        dst = _place_for(src, name, digest, claimed, shared_names)
         if dst is None:
             existing += 1
             continue
@@ -136,12 +162,25 @@ def place_documents(items: list[tuple[Path, str]], dry_run: bool) -> tuple[int, 
     return added, existing
 
 
-def _place_for(src: Path, name: str, digest: str, claimed: dict[Path, str]) -> Path | None:
+def _place_for(
+    src: Path,
+    name: str,
+    digest: str,
+    claimed: dict[Path, str],
+    shared_names: set[str] | None = None,
+) -> Path | None:
     """`assets/files/` 안에서 이 파일이 놓일 자리. 같은 내용이 이미 있으면 None.
 
     카톡은 같은 것을 또 저장하면 'name (1).pdf' 로 떨군다. 그 표시는 저장할 때
     이름이 겹쳐서 붙은 것이지 다른 파일이라는 뜻이 아니다. 그래서 **표시를 뗀
     이름을 먼저 노린다.**
+
+    단, 그 꼬리가 **원래 이름의 일부**일 때가 있다. 올린 사람의 PC 에서 이미
+    'name (2).pdf' 였던 파일이면 대화에도 '파일: name (2).pdf' 로 남는다. 그걸
+    떼서 'name.pdf' 로 놓으면 연결(파일명 완전 일치)이 영영 안 된다 — 실측
+    2026-11-27: 'Be_People … 매뉴얼 (2).pdf' 두 개가 매일 밤 받아지고도 안 붙어
+    '밀림' 경고가 났다. 그래서 받은 이름 그대로가 대화에 있는 이름이면 그것을
+    먼저 노린다.
 
     예전에는 'name (1).pdf' 를 그대로 놓은 뒤, 표시를 뗀 이름이 이미 있으면
     건너뛰는 식이었다. 그 검사는 한 묶음 안에서는 듣지 않는다 — 정렬하면
@@ -154,7 +193,7 @@ def _place_for(src: Path, name: str, digest: str, claimed: dict[Path, str]) -> P
     marked = re.match(r"^(?P<base>.*) \(\d+\)$", Path(name).stem)
     # 노리는 순서: 표시를 뗀 이름 → 받은 그대로의 이름
     wanted = [FILES_DIR / name]
-    if marked:
+    if marked and name not in (shared_names or set()):
         wanted.insert(0, FILES_DIR / (marked.group("base") + suffix))
 
     for dst in wanted:
@@ -202,7 +241,7 @@ def main() -> int:
         return 0
     print("받은 파일 %d개 → inbox/drawer/%s/" % (len(moved), day))
 
-    added, existing = place_documents(moved, args.dry_run)
+    added, existing = place_documents(moved, args.dry_run, shared_file_names())
     if added or existing:
         print("  문서: assets/files/ 에 %d개 추가, %d개는 이미 있었음" % (added, existing))
 

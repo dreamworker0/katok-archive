@@ -72,6 +72,47 @@ class ImportImagesTests(unittest.TestCase):
         self.assertEqual(len(unresolved), 3)
         self.assertEqual(unresolved[0].reason, "ambiguous_minute")
 
+    def test_splits_minute_by_photo_counts_when_they_add_up(self):
+        """'사진 2장' → '사진' 이 같은 분에 오면 장수대로 나눈다(실측 2026-11-27 12:26)."""
+        first = record("img-005684", "msg-005684", "2026-11-27T12:26+09:00", 1)
+        first["expected_asset_count"] = 2
+        second = record("img-005685", "msg-005685", "2026-11-27T12:26+09:00", 1)
+        second["expected_asset_count"] = 1
+        files = [
+            Path("KakaoTalk_20261127_122640233.jpg"),
+            Path("KakaoTalk_20261127_122619165_01.jpg"),
+            Path("KakaoTalk_20261127_122619165.jpg"),
+        ]
+
+        matches, unresolved = match_image_files([second, first], files)
+
+        self.assertEqual(
+            [(m.image_id, m.path.name) for m in matches],
+            [
+                ("img-005684", "KakaoTalk_20261127_122619165.jpg"),
+                ("img-005684", "KakaoTalk_20261127_122619165_01.jpg"),
+                ("img-005685", "KakaoTalk_20261127_122640233.jpg"),
+            ],
+        )
+        self.assertEqual(unresolved, [])
+
+    def test_counts_that_would_split_one_send_stay_unresolved(self):
+        """장수 합이 맞아도 한 번에 보낸 묶음이 두 메시지로 갈리면 손대지 않는다."""
+        first = record("img-000001", "msg-000001", "2026-03-08T09:48+09:00", 1)
+        first["expected_asset_count"] = 1
+        second = record("img-000002", "msg-000002", "2026-03-08T09:48+09:00", 1)
+        second["expected_asset_count"] = 2
+        files = [
+            Path("KakaoTalk_20260308_094801100.png"),
+            Path("KakaoTalk_20260308_094801100_01.png"),
+            Path("KakaoTalk_20260308_094859900.png"),
+        ]
+
+        matches, unresolved = match_image_files([first, second], files)
+
+        self.assertEqual(matches, [])
+        self.assertEqual({u.reason for u in unresolved}, {"ambiguous_minute"})
+
     def test_imports_matched_file_and_updates_manifest(self):
         records = [record("img-000001", "msg-000001", "2026-07-23T13:24+09:00", 1)]
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -156,6 +156,10 @@ def _match_one_kind(
                 for record, (path, timestamp) in zip(minute_records, minute_files)
             )
             continue
+        split = _split_by_expected_counts(minute_records, minute_files)
+        if split is not None:
+            matches.extend(split)
+            continue
         unresolved.extend(
             UnresolvedImage(path, "ambiguous_minute", minute)
             for path, _ in minute_files
@@ -164,6 +168,61 @@ def _match_one_kind(
     matches.sort(key=lambda match: (match.captured_at, match.path.name))
     unresolved.sort(key=lambda item: item.path.name)
     return matches, unresolved
+
+
+def _send_key(path: Path) -> str:
+    """카톡이 한 번에 보낸 묶음의 열쇠.
+
+    여러 장을 한 번에 보내면 'KakaoTalk_…_122619165.jpg', '…_122619165_01.jpg'
+    처럼 시각 부분이 같고 뒤에 번호만 붙는다.
+    """
+    match = KAKAO_IMAGE_RE.search(path.stem)
+    return match.group(0) if match else path.stem
+
+
+def _split_by_expected_counts(
+    records: list[dict[str, object]],
+    files: list[tuple[Path, datetime]],
+) -> list[ImageMatch] | None:
+    """같은 분에 사진 메시지가 여럿일 때, 메시지마다 적힌 장수로 나눈다.
+
+    실측 2026-11-27 12:26: '사진 2장' → '사진' 이 이어서 올라왔고 파일은
+    …165, …165_01, …233 세 개였다. 메시지 수(2) ≠ 파일 수(3) 라 예전에는
+    ambiguous_minute 로 버렸고, 매일 밤 받고도 안 붙어 '밀림' 경고가 났다.
+
+    대화 기록이 '사진 N장' 으로 장수를 알려 주므로(expected_asset_count) 그 합이
+    파일 수와 같으면 보낸 순서(메시지 순서 = 파일 시각 순서)대로 자를 수 있다.
+    단 이렇게 확실할 때만 한다 — 엉뚱한 메시지에 붙이는 것이 못 붙이는 것보다
+    나쁘다:
+      · 모든 메시지에 장수가 있고, 그 합이 파일 수와 정확히 같다
+      · 카톡이 한 번에 보낸 묶음(_send_key)이 두 메시지로 갈리지 않는다
+    """
+    counts: list[int] = []
+    for record in records:
+        try:
+            count = int(record.get("expected_asset_count") or 0)
+        except (TypeError, ValueError):
+            return None
+        if count <= 0:
+            return None
+        counts.append(count)
+    if sum(counts) != len(files):
+        return None
+
+    ordered = sorted(records, key=lambda record: str(record.get("message_id") or ""))
+    counts = [int(record["expected_asset_count"]) for record in ordered]
+    matches: list[ImageMatch] = []
+    owner_of_send: dict[str, str] = {}
+    start = 0
+    for record, count in zip(ordered, counts):
+        image_id = str(record["image_id"])
+        for path, timestamp in files[start:start + count]:
+            key = _send_key(path)
+            if owner_of_send.setdefault(key, image_id) != image_id:
+                return None
+            matches.append(ImageMatch(image_id, path, timestamp))
+        start += count
+    return matches
 
 
 def _read_manifest(path: Path) -> list[dict[str, object]]:
