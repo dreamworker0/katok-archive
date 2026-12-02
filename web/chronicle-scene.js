@@ -1138,10 +1138,22 @@
       monthPanCurrent = lerp(monthPanCurrent, monthPanTarget * act1Vis, 0.06);
       // 데스크톱 4막(별자리)·6막(트리)에서는 오른쪽에 패널이 뜨므로 3D 조형을 왼쪽 열린 무대 중앙에 배치
       var shiftX = !isMobile ? (2.1 * treeVis + 2.2 * act3Vis) : 0;
-      camera.position.x = lerp(camera.position.x, camTarget.x + shiftX + monthPanCurrent + pointerX * 0.85, 0.06);
-      camera.position.y = lerp(camera.position.y, camTarget.y + pointerY * 0.55, 0.06);
-      camera.position.z = lerp(camera.position.z, camTarget.z, 0.06);
-      camera.lookAt(shiftX * 0.44 + monthPanCurrent * 0.65, 0.25, 0);
+      // 세로로 긴 화면(폰)은 가로 시야가 좁아 별자리·트리 양옆이 잘린다.
+      // 조형 폭이 다 들어오도록 카메라를 뒤로 빼고, 위쪽 제목 상자를 피해 조형을 조금 아래에 둔다.
+      var fitZ = camTarget.z;
+      var lookUp = 0;
+      if (camera.aspect < 1) {
+        var hTan = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
+        var needZ = Math.max(act3Vis * (8.2 / hTan), treeVis * (5.0 / hTan));
+        fitZ = Math.min(36, Math.max(camTarget.z, needZ));
+        lookUp = act3Vis * 2.2 + treeVis * 2.4;
+      }
+      // 폰에서는 손가락 위치로 카메라가 흔들리지 않게(터치하면 한쪽으로 쏠려 보인다)
+      var px = isMobile ? 0 : pointerX, py = isMobile ? 0 : pointerY;
+      camera.position.x = lerp(camera.position.x, camTarget.x + shiftX + monthPanCurrent + px * 0.85, 0.06);
+      camera.position.y = lerp(camera.position.y, camTarget.y + lookUp + py * 0.55, 0.06);
+      camera.position.z = lerp(camera.position.z, fitZ, 0.06);
+      camera.lookAt(shiftX * 0.44 + monthPanCurrent * 0.65, 0.25 + lookUp, 0);
 
       renderer.render(scene, camera);
     }

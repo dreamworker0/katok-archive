@@ -422,6 +422,8 @@ body.chronicle-open {
 
 /* 2막 월별 성장 파도 */
 .chronicle-wave {
+  position: relative; /* 고른 달로 가로 스크롤할 때 offsetLeft 기준 */
+  scrollbar-width: thin;
   display: flex;
   align-items: flex-end;
   gap: 4px;
@@ -1397,6 +1399,8 @@ body.chronicle-open {
   .chronicle-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chronicle-ornament-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chronicle-quote-controls { flex-wrap: wrap; justify-content: center; }
+  .chronicle-wave { padding: 14px 8px 8px; gap: 2px; }
+  .chronicle-bar-col { min-width: 32px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

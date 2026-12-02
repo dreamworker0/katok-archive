@@ -1123,6 +1123,18 @@
           '</button>';
         }).join("");
 
+        // 폰처럼 막대 줄이 가로로 넘치는 화면에서는, 고른 달이 늘 보이도록 줄을 그쪽으로 민다
+        // (타임머신 재생 중 오른쪽으로 옮겨 가는 선택이 화면 밖으로 사라지던 문제)
+        var selCol = waveEl.querySelector(".chronicle-bar-col.is-selected");
+        if (selCol && waveEl.scrollWidth > waveEl.clientWidth + 2) {
+          var wantLeft = selCol.offsetLeft - (waveEl.clientWidth - selCol.offsetWidth) / 2;
+          wantLeft = Math.max(0, Math.min(wantLeft, waveEl.scrollWidth - waveEl.clientWidth));
+          if (Math.abs(waveEl.scrollLeft - wantLeft) > 2) {
+            if (typeof waveEl.scrollTo === "function") waveEl.scrollTo({ left: wantLeft, behavior: "smooth" });
+            else waveEl.scrollLeft = wantLeft;
+          }
+        }
+
         var chosen = story.monthly.filter(function (m) { return m.month === selectedMonth; })[0] || story.monthly[0];
         if (!chosen) { monthDetailEl.innerHTML = ""; return; }
         monthDetailEl.innerHTML =
@@ -1754,10 +1766,33 @@
       var railDots = Array.prototype.slice.call(root.querySelectorAll("#chronicleRail [data-act-jump]"));
       var currentAct = 0;
 
+      // 3D 진행도(0~5)는 실제 막 위치로 계산한다. 예전처럼 전체 스크롤 비율 × 5 로 하면
+      // 막 높이가 서로 다른 폰(3막 도구 카드가 몇 배 길다)에서 별자리 막에 도착했을 때
+      // 3D 는 이미 다음 막으로 절반쯤 넘어가 있어 별자리가 제대로 보이지 않았다.
+      // 긴 막에서는 읽는 동안 그 막의 3D 를 유지하고, 다음 막이 화면에 들어오는 마지막 한 화면 동안만 넘어간다.
+      var actEls = Array.prototype.slice.call(root.querySelectorAll(".chronicle-act"));
+      function scrollProgress() {
+        var st = scroller.scrollTop;
+        var vh = scroller.clientHeight || 1;
+        var base = scroller.getBoundingClientRect().top - st;
+        var tops = actEls.map(function (el) { return el.getBoundingClientRect().top - base; });
+        var last = tops.length - 1;
+        if (last < 1) return 0;
+        if (st >= tops[last]) return last;
+        for (var k = 0; k < last; k++) {
+          if (st < tops[k + 1]) {
+            var holdUntil = Math.max(tops[k], tops[k + 1] - vh);
+            if (st <= holdUntil) return k;
+            return k + (st - holdUntil) / Math.max(1, tops[k + 1] - holdUntil);
+          }
+        }
+        return last;
+      }
+
       function updateScroll() {
         var maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
         var ratio = Math.max(0, Math.min(1, scroller.scrollTop / maxScroll));
-        var prog = ratio * 5.0;
+        var prog = Math.max(0, Math.min(5, scrollProgress()));
         scene.setProgress(prog);
         if (barEl) barEl.style.width = (ratio * 100).toFixed(1) + "%";
 
