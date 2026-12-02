@@ -33,6 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="chronicle.css" />
 </head>
 <body>
   <!-- 배포본: 대화 데이터를 담지 않는다. 로그인 후 Firestore 에서 받아온다. -->
@@ -54,6 +55,7 @@
       <nav class="side-nav" id="tabs">
         <p class="nav-label">둘러보기</p>
         <button class="tab active" type="button" data-view="summary" aria-current="page">주제별 지식</button>
+        <button class="tab" type="button" data-view="chronicle">우리의 이야기</button>
         <button class="tab" type="button" data-view="timeline">타임라인</button>
         <button class="tab" type="button" data-view="graph">관계망</button>
         <p class="nav-label">모아보기</p>
@@ -144,6 +146,10 @@
   <script src="usage.js"></script>
   <script src="admin.js"></script>
   <script src="ask.js"></script>
+  <script src="three.min.js"></script>
+  <script src="chronicle-audio.js"></script>
+  <script src="chronicle-scene.js"></script>
+  <script src="chronicle.js"></script>
   <script src="app.js"></script>
   <script src="boot.js"></script>
   <script src="pwa.js"></script>

@@ -818,6 +818,10 @@
           var ai = t.querySelector(".tc-ai-toggle");
           if (ai && ai.getAttribute("aria-expanded") !== "true") ai.click();
         }
+        if (opts && opts.open) {
+          var rep = t.querySelector(".tc-toggle");
+          if (rep && rep.getAttribute("aria-expanded") !== "true") rep.click();
+        }
         t.scrollIntoView({ behavior: "smooth", block: "center" });
         /* 화면 밖 카드의 높이는 어림값이다(styles.css 의 content-visibility). 부드럽게
          * 굴러가는 동안 실제 높이가 드러나 목적지가 밀리므로, 멈춘 뒤 한 번 더 맞춘다.

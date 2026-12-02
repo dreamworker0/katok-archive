@@ -19,6 +19,7 @@ HOSTING = ROOT / "hosting"
 FILES = [
     ("index.hosting.html", "index.html"),
     ("styles.css", "styles.css"),
+    ("chronicle.css", "chronicle.css"),
     ("app.js", "app.js"),
     ("text.js", "text.js"),
     ("timeline.js", "timeline.js"),
@@ -31,6 +32,10 @@ FILES = [
     ("usage.js", "usage.js"),
     ("admin.js", "admin.js"),
     ("ask.js", "ask.js"),
+    ("three.min.js", "three.min.js"),
+    ("chronicle-audio.js", "chronicle-audio.js"),
+    ("chronicle-scene.js", "chronicle-scene.js"),
+    ("chronicle.js", "chronicle.js"),
     ("graph.js", "graph.js"),
     ("images.js", "images.js"),
     ("boot.js", "boot.js"),

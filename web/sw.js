@@ -35,6 +35,7 @@
   var SHELL_CORE = [
     "/",
     "styles.css",
+    "chronicle.css",
     "firebase-config.js",
     "images.js",
     "graph.js",
@@ -49,6 +50,10 @@
     "usage.js",
     "admin.js",
     "ask.js",
+    "three.min.js",
+    "chronicle-audio.js",
+    "chronicle-scene.js",
+    "chronicle.js",
     "app.js",
     "boot.js",
     "pwa.js",

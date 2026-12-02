@@ -501,6 +501,45 @@ const CASES = [
   testCase("PC 상태에 클라이언트가 쓰지 못한다", "DENY",
     write("status/ask", { seenAt: NOW }, MEMBER), ADMIN),
 
+  // ── 연말 크리스마스 공유 트리(yearEndWishes): uid 문서 ID, 멤버 읽기, 본인만 쓰기/삭제 ──
+  testCase("멤버는 공유 트리 오너먼트를 함께 읽는다", "ALLOW",
+    read("yearEndWishes", MEMBER, "list"), IN),
+  testCase("명부에 없으면 공유 트리를 못 읽는다", "DENY",
+    read("yearEndWishes", OUTSIDER, "list"), OUT),
+  testCase("멤버는 본인 uid 문서에 2027 희망 오너먼트를 건다", "ALLOW",
+    write("yearEndWishes/uid-" + MEMBER, {
+      nickname: "테스트멤버",
+      message: "2027년에는 현장이 더 따뜻해지길 바랍니다",
+      ornament: "gold",
+      updatedAt: NOW,
+    }, MEMBER, "create"), IN),
+  testCase("남의 uid 문서에는 오너먼트를 걸지 못한다", "DENY",
+    write("yearEndWishes/uid-" + OUTSIDER, {
+      nickname: "테스트멤버",
+      message: "남의 자리에 쓰기",
+      ornament: "gold",
+      updatedAt: NOW,
+    }, MEMBER, "create"), IN),
+  testCase("허용되지 않은 오너먼트 종류는 막는다", "DENY",
+    write("yearEndWishes/uid-" + MEMBER, {
+      nickname: "테스트멤버",
+      message: "이상한 장식",
+      ornament: "rainbow",
+      updatedAt: NOW,
+    }, MEMBER, "create"), IN),
+  testCase("허용되지 않은 추가 필드는 막는다", "DENY",
+    write("yearEndWishes/uid-" + MEMBER, {
+      nickname: "테스트멤버",
+      message: "여분 필드",
+      ornament: "star",
+      updatedAt: NOW,
+      extra: 1,
+    }, MEMBER, "create"), IN),
+  testCase("멤버는 본인 오너먼트를 뗄 수 있다", "ALLOW",
+    del("yearEndWishes/uid-" + MEMBER, MEMBER), IN),
+  testCase("남의 오너먼트는 뗄 수 없다", "DENY",
+    del("yearEndWishes/uid-" + OUTSIDER, MEMBER), IN),
+
   // ── 그 밖의 모든 경로는 막힌다 ──
   //
   // 마지막 catch-all 이 살아 있는지 본다. 새 컬렉션을 만들면서 규칙을 안 쓰면

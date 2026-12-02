@@ -46,8 +46,9 @@ WEB = ROOT / "web"
 SITE = ROOT / "site"
 
 STATIC_FILES = ("index.html", "app.js", "text.js", "timeline.js", "summary.js", "graph-view.js", "tags.js",
-                "gallery.js", "stats.js", "mine.js", "usage.js", "admin.js", "ask.js", "styles.css", "graph.js",
-                "images.js", "favicon.svg")
+                "gallery.js", "stats.js", "mine.js", "usage.js", "admin.js", "ask.js",
+                "three.min.js", "chronicle-audio.js", "chronicle-scene.js", "chronicle.js", "chronicle.css",
+                "styles.css", "graph.js", "images.js", "favicon.svg")
 STATIC_DIRS = ("art",)
 
 

@@ -585,6 +585,57 @@
     };
   }
 
+  /** 연말 크리스마스 공유 트리(yearEndWishes) API.
+   *  문서 ID 는 이메일이 아니라 Firebase Auth uid — 목록을 읽어도 이메일이 드러나지 않는다. */
+  function makeWishApi(db, user, member) {
+    var col = db.collection("yearEndWishes");
+    var myDoc = col.doc(user.uid);
+    var stamp = function () { return firebase.firestore.FieldValue.serverTimestamp(); };
+    var myName = (member.nickname || member.name || user.displayName || "멤버").slice(0, 40);
+
+    function mapSnap(snap) {
+      var list = [];
+      snap.forEach(function (d) {
+        var v = d.data() || {};
+        var ts = v.updatedAt && typeof v.updatedAt.toMillis === "function"
+          ? v.updatedAt.toMillis() : 0;
+        list.push({
+          id: d.id,
+          mine: d.id === user.uid,
+          nickname: v.nickname || "",
+          message: v.message || "",
+          ornament: v.ornament || "gold",
+          updatedAtMs: ts,
+        });
+      });
+      list.sort(function (a, b) { return (a.updatedAtMs || 0) - (b.updatedAtMs || 0); });
+      return list;
+    }
+
+    return {
+      mode: "firestore",
+      uid: user.uid,
+      nickname: myName,
+      watch: function (cb, onErr) {
+        return col.onSnapshot(
+          function (snap) { cb(mapSnap(snap)); },
+          function (err) { if (onErr) onErr(err); }
+        );
+      },
+      save: function (message, ornament) {
+        return myDoc.set({
+          nickname: myName,
+          message: String(message || "").trim().slice(0, 140),
+          ornament: ornament || "gold",
+          updatedAt: stamp(),
+        });
+      },
+      remove: function () {
+        return myDoc.delete();
+      },
+    };
+  }
+
   /** 관리자 화면이 쓰는 API. 관리자가 아니면 만들지 않는다. */
   function makeAdminApi(db, user) {
     // Functions 는 배포 리전과 맞춰야 한다 (functions/index.js 의 setGlobalOptions)
@@ -716,6 +767,7 @@
     el.app.classList.remove("hidden");
     window.ArchiveApp.start({
       user: {
+        uid: user.uid,
         email: user.email,
         // 아카이브에서는 대화방 표시명이 가장 알아보기 쉽다
         name: member.nickname || member.name || user.displayName || user.email,
@@ -732,6 +784,7 @@
         signOutClean();
       },
       requests: makeRequestApi(firebase.firestore(), user),
+      wishes: makeWishApi(firebase.firestore(), user, member),
       admin: member.role === "admin"
         ? makeAdminApi(firebase.firestore(), user)
         : null,

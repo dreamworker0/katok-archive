@@ -32,7 +32,18 @@
           "주제별 요지 산문을 받고 있습니다. 잠시만 기다려 주세요.");
         return;
       }
+      var appCount = ((ctx.data().KNOW && ctx.data().KNOW.nodes) || [])
+        .filter(function (n) { return n.type === "app"; }).length;
       var html = [
+        '<section class="chronicle-banner" aria-label="2026 연말 크리스마스 특별전">' +
+        '<div class="chronicle-banner__copy">' +
+        '<p class="chronicle-banner__eyebrow">2026 YEAR-END CHRISTMAS EXHIBITION</p>' +
+        '<h2 class="chronicle-banner__title">우리가 함께 밝힌 별자리, 2026 연말 3D 크리스마스전</h2>' +
+        '<p class="chronicle-banner__desc">' + esc(totals.participants || 0) + '명의 동료와 ' +
+        esc(appCount || 0) + '개의 도구가 만든 한 해의 역사를 돌아보고, 2027 희망 트리에 오너먼트를 걸어 보세요.</p>' +
+        '</div>' +
+        '<button type="button" class="chronicle-banner__btn" data-view="chronicle">3D 연말전 들어가기 ★</button>' +
+        '</section>',
         '<section class="archive-welcome">' +
         '<div class="archive-welcome__copy">' +
         '<p class="eyebrow">우리의 아카이브</p>' +

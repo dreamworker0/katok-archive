@@ -269,6 +269,27 @@ service cloud.firestore {
     // 읽어서 멤버 화면이 'PC 가 꺼져 있어요' 를 말할 근거가 없었다. 쓰기는 PC 만.
     match /status/{docId} { allow read: if isMember(); allow write: if false; }
 
+    // ── 연말 크리스마스 공유 트리: 2027 희망 오너먼트 ──
+    //
+    // 문서 ID 를 이메일이 아니라 Firebase Auth uid 로 고정한다 — 멤버 전체가
+    // 트리를 함께 읽으므로(allow read), 이메일이 목록에 드러나지 않게 하기 위함이다.
+    // 1인 1오너먼트(작성·수정·삭제는 본인 uid 문서만), 시각은 서버 시각으로 못박는다.
+    match /yearEndWishes/{uid} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nickname', 'message', 'ornament', 'updatedAt'])
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 1
+        && request.resource.data.nickname.size() <= 40
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 2
+        && request.resource.data.message.size() <= 140
+        && request.resource.data.ornament in ['gold', 'terracotta', 'sage', 'star', 'snow']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isMember() && request.auth.uid == uid;
+    }
+
     // 그 밖의 모든 경로 차단
     match /{document=**} { allow read, write: if false; }
   }
