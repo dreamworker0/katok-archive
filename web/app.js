@@ -276,6 +276,13 @@
         jumpToTimeline: jumpToTimeline, setView: setView,
       })
     : { renderChronicle: function () {}, destroy: function () {} };
+  // ---------- 2026 어드벤트 캘린더 '우리의 스물다섯 밤' → web/advent.js ----------
+  var ADVENT = window.ArchiveAdvent
+    ? window.ArchiveAdvent({
+        data: appData, state: state, el: el, esc: esc,
+        jumpToTimeline: jumpToTimeline, setView: setView,
+      })
+    : { renderAdvent: function () {}, destroy: function () {} };
   // 검색 결과 위 'AI에게 물어보기' 칸. 답은 이 PC 의 claude -p 가 쓴다(ask_worker.js).
   var ANSWER = window.ArchiveAsk.ArchiveAnswer({
     esc: esc, state: state, jumpToTimeline: jumpToTimeline,
@@ -442,6 +449,7 @@
   function renderMobileMore() {
     if (!el.mobileMore) return;
     var html = [
+      '<button type="button" data-view="advent">스물다섯 밤</button>',
       '<button type="button" data-view="chronicle">2026 우리의 이야기</button>',
       '<button type="button" data-view="graph">관계망</button>',
       '<button type="button" data-view="tags">태그</button>',
@@ -562,6 +570,7 @@
   function setView(v) {
     if (state.graph && v !== "graph") { state.graph.destroy(); state.graph = null; }
     if (v !== "chronicle") CHRONICLE.destroy();
+    if (v !== "advent") ADVENT.destroy();
     // 관리 화면을 떠나면 갱신 상태 구독을 끊는다. 안 끊으면 다른 탭을 보는 동안에도
     // 리스너가 살아 있고, 관리 화면에 다시 들어올 때마다 하나씩 더 붙는다.
     if (v !== "admin") ADMIN.unwatchRefresh();
@@ -575,6 +584,7 @@
   function render() {
     if (state.view === "summary") renderSummary();
     else if (state.view === "chronicle") CHRONICLE.renderChronicle();
+    else if (state.view === "advent") ADVENT.renderAdvent();
     else if (state.view === "graph") renderGraph();
     else if (state.view === "timeline") renderTimeline();
     else if (state.view === "tags") renderTags();
