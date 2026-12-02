@@ -189,8 +189,71 @@
     a.click();
   }
 
-  /** 보고서 마크다운에서 따뜻하고 설레는 인용구(> ...) 를 최대 60개까지 선별 */
+  /**
+   * 5막에 고정해 둔 인용구(2026-12-02 사용자가 확정한 36개, 화면 순서대로).
+   * 저장소가 공개라 문장 원문 대신 지문(FNV-1a 32비트, UTF-16 단위)만 적는다.
+   * 밤 갱신으로 자동 선별 결과가 바뀌어도 이 문장들이 그대로 나온다.
+   * 고친 목록은 output/chronicle-quotes.html 검토표에서 다시 뽑는다.
+   */
+  var PINNED_QUOTES = [
+    "a642cb1a", "bade8fda", "21980c06", "8d8179f2", "a31f2af3", "f89b1baa", "a4742cba", "4852f7bc",
+    "4d1ffd76", "a774363b", "61c7a415", "7cd8638c", "90e26de5", "3c0f3776", "eb8f1eec", "f7c1854e",
+    "2ef8710c", "b4a6f9b0", "7218b38c", "b31e7659", "c32c0189", "6b7effdf", "81e47338", "e4c98035",
+    "0bd472af", "d1b128b2", "d5b785d4", "0a975126", "a01e65ab", "47876f2d", "c24395c0", "da3f0047",
+    "09545959", "8191a7b4", "c87a6ba7", "dc677bce",
+  ];
+  // 고정 목록에서 이만큼도 못 찾으면(보고서가 대거 다시 쓰였을 때) 자동 선별로 돌아간다
+  var PINNED_MIN_FOUND = 12;
+
+  function quoteFingerprint(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
+
+  function cleanQuoteLine(ln) {
+    return ln.slice(2).replace(/\*\*/g, "").replace(/`/g, "").trim();
+  }
+
+  /** 고정 목록의 인용구를 보고서에서 찾아 그 순서대로 돌려준다 */
+  function pinnedQuotes(threads) {
+    var want = {};
+    PINNED_QUOTES.forEach(function (h, i) { want[h] = i; });
+    var found = [];
+    threads.forEach(function (t) {
+      if (!t.report || t.category === "members") return;
+      t.report.split("\n").forEach(function (raw) {
+        var ln = raw.trim();
+        if (ln.indexOf("> ") !== 0) return;
+        var q = cleanQuoteLine(ln);
+        var idx = want[quoteFingerprint(q)];
+        if (idx == null || found[idx]) return;
+        found[idx] = {
+          score: 0,
+          text: q,
+          threadId: t.id,
+          title: t.title || "",
+          date: t.start_date || "",
+          category: t.category || "",
+          participants: t.participants || [],
+        };
+      });
+    });
+    return found.filter(Boolean);
+  }
+
+  /** 5막 인용구: 고정 목록이 있으면 그것을, 없거나 거의 못 찾으면 자동 선별 */
   function extractQuotes(threads) {
+    var pinned = pinnedQuotes(threads);
+    if (pinned.length >= PINNED_MIN_FOUND) return pinned;
+    return autoQuotes(threads);
+  }
+
+  /** 보고서 마크다운에서 따뜻하고 설레는 인용구(> ...) 를 최대 40개까지 자동 선별 */
+  function autoQuotes(threads) {
     var candidates = [];
     var seenText = {};
     // 마음이 실린 말(감정어)과 주제어를 나눈다. 주제어('사회복지', '현장'…)만 들어간 문장은
@@ -214,7 +277,7 @@
       for (var j = 0; j < lines.length && pickedFromThread < 2; j++) {
         var ln = lines[j].trim();
         if (ln.indexOf("> ") !== 0) continue;
-        var q = ln.slice(2).replace(/\*\*/g, "").replace(/`/g, "").trim();
+        var q = cleanQuoteLine(ln);
         if (q.length < 12 || q.length > 92) continue;
         if (dryRe.test(q)) continue;
         if (sourRe.test(q)) continue;
