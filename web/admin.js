@@ -590,7 +590,13 @@
 
         row.querySelector('[data-act="approve"]').onclick = function () {
           var nickname = pick();
-          if (nickname.length < 2) { say("연결할 참여자를 고르거나 표시명을 적어주세요."); return; }
+          if (!nickname) { say("연결할 참여자를 고르거나 표시명을 적어주세요."); return; }
+          // 한 글자 대화명(예: '진')도 실제로 있다 — 목록에서 고른 것이면 그대로 받는다.
+          // 손으로 적은 한 글자는 오타일 가능성이 커서 막는다.
+          if (nickname.length < 2 && !participantIndex()[nickname]) {
+            say("한 글자 표시명은 위 목록에서 골라 주세요.");
+            return;
+          }
           var approve = function () {
             say("승인 중…");
             // 표시명은 목록으로 보낸다. 나중에 이름이 바뀌면 여기에 덧붙인다.
