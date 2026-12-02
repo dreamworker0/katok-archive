@@ -37,16 +37,12 @@
       var html = [
         '<section class="chronicle-banner" aria-label="2026 연말 크리스마스 특별전">' +
         '<div class="chronicle-banner__copy">' +
-        '<p class="chronicle-banner__eyebrow">2026 YEAR-END CHRISTMAS</p>' +
-        '<h2 class="chronicle-banner__title">하루에 문 하나, 우리의 스물다섯 밤</h2>' +
-        '<p class="chronicle-banner__desc">크리스마스까지 매일 한 해의 기록이 선물처럼 열려요. ' +
-        esc(totals.participants || 0) + '명의 동료와 ' + esc(appCount || 0) +
-        '개의 도구가 만든 3D 연말전도 함께 둘러보세요.</p>' +
+        '<p class="chronicle-banner__eyebrow">2026 YEAR-END CHRISTMAS EXHIBITION</p>' +
+        '<h2 class="chronicle-banner__title">우리가 함께 밝힌 별자리, 2026 연말 3D 크리스마스전</h2>' +
+        '<p class="chronicle-banner__desc">' + esc(totals.participants || 0) + '명의 동료와 ' +
+        esc(appCount || 0) + '개의 도구가 만든 한 해의 역사를 돌아보고, 2027 희망 트리에 오너먼트를 걸어 보세요.</p>' +
         '</div>' +
-        '<div class="chronicle-banner__btns">' +
-        '<button type="button" class="chronicle-banner__btn" data-view="advent">🎄 오늘의 문 열기</button>' +
-        '<button type="button" class="chronicle-banner__btn chronicle-banner__btn--ghost" data-view="chronicle">3D 연말전 ★</button>' +
-        '</div>' +
+        '<button type="button" class="chronicle-banner__btn" data-view="chronicle">3D 연말전 들어가기 ★</button>' +
         '</section>',
         '<section class="archive-welcome">' +
         '<div class="archive-welcome__copy">' +
