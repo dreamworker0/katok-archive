@@ -554,7 +554,9 @@
       myThreads.push(t);
       if (t.category) catMap[t.category] = (catMap[t.category] || 0) + 1;
       ps.forEach(function (p) {
-        if (!nameSet[p] && p !== "(알 수 없음)") {
+        // 괄호로 감싼 이름(카톡이 나간 사람에게 붙이는 표시)은 사람이 아니다.
+        // 그 표시 글자를 코드에 적지 않는다 — 저장소 실명 검사가 참여자 명단과 대조한다.
+        if (!nameSet[p] && !/^\(.*\)$/.test(p)) {
           coMap[p] = (coMap[p] || 0) + 1;
         }
       });

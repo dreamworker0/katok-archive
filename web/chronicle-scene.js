@@ -644,7 +644,8 @@
     var memberTextures = [];
     var rawParts = (opts && opts.participants) || [];
     var cleanParts = rawParts.filter(function (p) {
-      return p && p.nickname && p.nickname !== "(알 수 없음)";
+      // 괄호로 감싼 이름은 카톡의 '나간 사람' 표시라 별자리 이름표에서 뺀다
+      return p && p.nickname && !/^\(.*\)$/.test(p.nickname);
     });
     var MAX_TAGS = reducedMotion ? 16 : (isMobile ? 22 : 44);
     var tagColors = ["rgba(244,199,107,0.95)", "rgba(223,139,109,0.95)", "rgba(156,174,140,0.95)", "rgba(255,240,184,0.95)"];
