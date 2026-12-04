@@ -276,6 +276,15 @@
         jumpToTimeline: jumpToTimeline, setView: setView,
       })
     : { renderChronicle: function () {}, destroy: function () {} };
+
+  // ---------- 나의 2026 리캡 → web/recap.js (계산은 web/recap-calc.js) ----------
+  var RECAP = window.ArchiveRecap
+    ? window.ArchiveRecap({
+        data: appData, state: state, el: el, esc: esc,
+        jumpToTimeline: jumpToTimeline, setView: setView,
+        myNicknames: function () { return MINEV.myNicknames(); },
+      })
+    : { renderRecap: function () {}, destroy: function () {} };
   // 검색 결과 위 'AI에게 물어보기' 칸. 답은 이 PC 의 claude -p 가 쓴다(ask_worker.js).
   var ANSWER = window.ArchiveAsk.ArchiveAnswer({
     esc: esc, state: state, jumpToTimeline: jumpToTimeline,
@@ -442,6 +451,7 @@
   function renderMobileMore() {
     if (!el.mobileMore) return;
     var html = [
+      '<button type="button" data-view="recap">나의 2026 돌아보기</button>',
       '<button type="button" data-view="chronicle">2026 우리의 이야기</button>',
       '<button type="button" data-view="graph">관계망</button>',
       '<button type="button" data-view="tags">태그</button>',
@@ -562,6 +572,7 @@
   function setView(v) {
     if (state.graph && v !== "graph") { state.graph.destroy(); state.graph = null; }
     if (v !== "chronicle") CHRONICLE.destroy();
+    if (v !== "recap") RECAP.destroy();
     // 관리 화면을 떠나면 갱신 상태 구독을 끊는다. 안 끊으면 다른 탭을 보는 동안에도
     // 리스너가 살아 있고, 관리 화면에 다시 들어올 때마다 하나씩 더 붙는다.
     if (v !== "admin") ADMIN.unwatchRefresh();
@@ -575,6 +586,7 @@
   function render() {
     if (state.view === "summary") renderSummary();
     else if (state.view === "chronicle") CHRONICLE.renderChronicle();
+    else if (state.view === "recap") RECAP.renderRecap();
     else if (state.view === "graph") renderGraph();
     else if (state.view === "timeline") renderTimeline();
     else if (state.view === "tags") renderTags();
@@ -660,6 +672,9 @@
     // '내 글 관리' 는 표시명이 연결된 로그인 사용자에게만 의미가 있다.
     // 로컬 미리보기(site/)에는 세션이 없으므로 탭 자체를 감춘다.
     if (!canManageMine()) removeViewControls("mine");
+    // 리캡도 내 대화명이 있어야 뜻이 있다. 로컬 미리보기(세션 없음)에서는 대화명을
+    // 골라 볼 수 있게 남겨 둔다.
+    if (state.session && !canManageMine()) removeViewControls("recap");
     if (!isAdmin()) removeViewControls("admin");
     renderMobileMore();
     trackUtilityBarHeight();

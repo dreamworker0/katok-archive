@@ -34,6 +34,11 @@
       }
       var appCount = ((ctx.data().KNOW && ctx.data().KNOW.nodes) || [])
         .filter(function (n) { return n.type === "app"; }).length;
+      // '나의 2026' 은 대화명이 연결된 사람에게만 메뉴가 남는다(app.js init). 메뉴가
+      // 없는 사람에게 단추만 보이면 눌러도 갈 곳이 없다.
+      var recapBtn = document.querySelector('#tabs [data-view="recap"]')
+        ? '<button type="button" class="chronicle-banner__btn chronicle-banner__btn--recap" data-view="recap">나의 2026 돌아보기 ✦</button>'
+        : "";
       var html = [
         '<section class="chronicle-banner" aria-label="2026 연말 크리스마스 특별전">' +
         '<div class="chronicle-banner__copy">' +
@@ -42,7 +47,9 @@
         '<p class="chronicle-banner__desc">' + esc(totals.participants || 0) + '명의 동료와 ' +
         esc(appCount || 0) + '개의 도구가 만든 한 해의 역사를 돌아보고, 2027 희망 트리에 오너먼트를 걸어 보세요.</p>' +
         '</div>' +
+        '<div class="chronicle-banner__btns">' + recapBtn +
         '<button type="button" class="chronicle-banner__btn" data-view="chronicle">3D 연말전 들어가기 ★</button>' +
+        '</div>' +
         '</section>',
         '<section class="archive-welcome">' +
         '<div class="archive-welcome__copy">' +

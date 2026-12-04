@@ -31,7 +31,7 @@
   var VIEW_LABEL = {
     summary: "주제별 지식", timeline: "타임라인", graph: "관계망", tags: "태그",
     gallery: "갤러리", files: "첨부파일", stats: "통계", mine: "내 글 관리",
-    admin: "관리자", help: "도움말",
+    admin: "관리자", help: "도움말", recap: "나의 2026",
   };
   var AI_LABEL = {
     ask: "AI에게 물어보기", verify: "지금 기준으로 다시 확인",
