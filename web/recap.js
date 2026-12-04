@@ -145,8 +145,10 @@
 
       cards.push({
         id: "cover", theme: "cover",
-        html: '<p class="rc-kicker">우리의 기록 · ' + YEAR + "</p>" +
-          '<h1 class="rc-title">' + (d.names.length ? me + "님의" : "우리의") + "<br>" + YEAR + "년</h1>" +
+        html: '<div class="rc-ornament" aria-hidden="true">✦</div>' +
+          '<p class="rc-kicker">우리의 기록 · ' + YEAR + "</p>" +
+          '<h1 class="rc-title">' + (d.names.length ? me + "님의" : "우리의") +
+          '<br><span class="rc-num">' + YEAR + "년</span></h1>" +
           '<p class="rc-lead">' +
           (d.tier === "none"
             ? "올해 이 방에서 오간 이야기를 모아 왔어요."
@@ -302,29 +304,62 @@
 
     // ---------------------------------------------------------------- 저장 카드 그리기
 
+    /** 저장 카드 — 화면과 같은 겨울밤 바탕에 금빛. 단톡방에 올려도 연말 행사 그림으로
+     *  읽히게 한다. 별 자리는 고정이다(그릴 때마다 바뀌면 다시 저장한 그림이 달라진다). */
     function drawCard(d) {
       var cv = document.getElementById("rcCard");
       if (!cv || !cv.getContext) return;
       var g = cv.getContext("2d"), W = cv.width, H = cv.height;
-      var grad = g.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, "#F7E6D6");
-      grad.addColorStop(1, "#E9C2A8");
-      g.fillStyle = grad;
+      var GOLD = "#F4C76B", CORAL = "#DF8B6D", INK = "#FFF8EE", SOFT = "#D4C4B2";
+
+      var bg = g.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#1A1411");
+      bg.addColorStop(0.55, "#241B17");
+      bg.addColorStop(1, "#17201A");
+      g.fillStyle = bg;
       g.fillRect(0, 0, W, H);
-      // 눈송이 몇 개 — 자리는 고정(그릴 때마다 바뀌지 않게)
-      g.fillStyle = "rgba(255,255,255,.55)";
-      [[120, 160, 10], [930, 220, 14], [820, 520, 8], [180, 760, 12], [960, 980, 10], [90, 1180, 8]]
-        .forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], p[2], 0, Math.PI * 2); g.fill(); });
+      [[W * 0.86, H * 0.1, 520, "rgba(244,199,107,.22)"], [W * 0.1, H * 0.92, 560, "rgba(223,139,109,.20)"],
+       [W * 0.5, H * 0.26, 420, "rgba(244,199,107,.10)"]].forEach(function (c) {
+        var r = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], c[2]);
+        r.addColorStop(0, c[3]);
+        r.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = r;
+        g.fillRect(0, 0, W, H);
+      });
+      [[120, 160, 4, 1], [930, 220, 5, 0], [820, 520, 3, 1], [180, 760, 4, 0], [960, 980, 4, 1],
+       [90, 1180, 3, 0], [640, 110, 3, 0], [300, 420, 2, 1], [990, 700, 3, 0], [520, 1290, 3, 1]]
+        .forEach(function (p) {
+          g.fillStyle = p[3] ? "rgba(244,199,107,.9)" : "rgba(255,248,238,.85)";
+          g.shadowColor = p[3] ? "rgba(244,199,107,.9)" : "rgba(255,248,238,.8)";
+          g.shadowBlur = 14;
+          g.beginPath(); g.arc(p[0], p[1], p[2], 0, Math.PI * 2); g.fill();
+        });
+      g.shadowBlur = 0;
+      // 금빛 테두리
+      g.strokeStyle = "rgba(244,199,107,.45)";
+      g.lineWidth = 4;
+      roundRect(g, 28, 28, W - 56, H - 56, 44);
+      g.stroke();
 
       var font = function (w, px) { return w + " " + px + "px 'Noto Sans KR', sans-serif"; };
+      var glow = function (x0, x1) {
+        var lg = g.createLinearGradient(x0, 0, x1, 0);
+        lg.addColorStop(0, GOLD);
+        lg.addColorStop(1, CORAL);
+        return lg;
+      };
       g.textAlign = "center";
-      g.fillStyle = "#9A5A42";
-      g.font = font(700, 40);
-      g.fillText("우리의 기록 · " + YEAR, W / 2, 150);
-      g.fillStyle = "#3C332C";
+      g.fillStyle = GOLD;
+      g.font = font(800, 38);
+      g.fillText("우리의 기록 · " + YEAR, W / 2, 160);
+      g.fillStyle = INK;
       g.font = font(900, 92);
-      g.fillText(nameText(d).slice(0, 12) + "님의", W / 2, 290);
-      g.fillText(YEAR + "년", W / 2, 400);
+      g.shadowColor = "rgba(244,199,107,.35)";
+      g.shadowBlur = 30;
+      g.fillText(nameText(d).slice(0, 12) + "님의", W / 2, 300);
+      g.fillStyle = glow(W / 2 - 200, W / 2 + 200);
+      g.fillText(YEAR + "년", W / 2, 410);
+      g.shadowBlur = 0;
 
       var rows = [];
       if (d.joinedCount) rows.push([String(d.joinedCount), "개의 이야기에 함께했어요"]);
@@ -332,22 +367,27 @@
       if (d.shares.total) rows.push([String(d.shares.total), "개를 나눴어요"]);
       if (d.topCats[0]) rows.push(["", d.topCats[0].label + "에 자주 머물렀어요"]);
       if (!rows.length) rows.push(["", "올해의 이야기를 함께 돌아봤어요"]);
-      var y = 560;
+      var y = 570;
       rows.slice(0, 4).forEach(function (r) {
-        g.fillStyle = "rgba(255,253,248,.75)";
+        g.fillStyle = "rgba(255,248,238,.07)";
         roundRect(g, 140, y - 70, W - 280, 110, 28);
         g.fill();
-        g.fillStyle = "#3C332C";
+        g.strokeStyle = "rgba(248,224,186,.22)";
+        g.lineWidth = 2;
+        g.stroke();
         if (r[0]) {
           g.font = font(900, 58);
           g.textAlign = "right";
+          g.fillStyle = glow(200, 330);
           g.fillText(r[0], 330, y + 6);
           g.font = font(600, 38);
           g.textAlign = "left";
+          g.fillStyle = SOFT;
           g.fillText(r[1], 350, y + 2);
         } else {
           g.font = font(600, 38);
           g.textAlign = "center";
+          g.fillStyle = SOFT;
           g.fillText(r[1], W / 2, y + 2);
         }
         y += 140;
@@ -355,16 +395,19 @@
       g.textAlign = "center";
       var line = rs().line;
       if (line) {
-        g.fillStyle = "#706257";
+        g.fillStyle = SOFT;
         g.font = font(600, 36);
         g.fillText("올해 이 방은 나에게", W / 2, 1160);
-        g.fillStyle = "#B4583C";
+        g.fillStyle = glow(W / 2 - 300, W / 2 + 300);
         g.font = font(900, 56);
+        g.shadowColor = "rgba(244,199,107,.4)";
+        g.shadowBlur = 24;
         g.fillText("“" + line + "”", W / 2, 1240);
+        g.shadowBlur = 0;
       } else {
-        g.fillStyle = "#706257";
-        g.font = font(600, 36);
-        g.fillText("함께여서 고마웠어요", W / 2, 1200);
+        g.fillStyle = GOLD;
+        g.font = font(700, 38);
+        g.fillText("함께여서 고마웠어요 ✦", W / 2, 1210);
       }
     }
 
