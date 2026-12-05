@@ -218,6 +218,40 @@ class StructureCheckTests(unittest.TestCase):
         # 보고서가 없는 것은 다른 검사(fill_missing_reports)의 몫이다
         self.assertEqual(tr.structure_gaps([{"id": "t-1", "count": 30, "report": ""}]), [])
 
+    def test_video_counts_as_material(self):
+        msgs = [{"id": "msg-1", "kind": "video"}, {"id": "msg-2", "kind": "image"},
+                {"id": "msg-3", "kind": "text", "urls": ["https://a", "https://b"]},
+                {"id": "msg-4", "kind": "text", "is_file_share": True}]
+        self.assertEqual(tr.count_assets(msgs), 5)
+
+    def test_rewrite_command_picks_a_video_only_topic(self):
+        """발행 검사가 거는 주제를 다시 쓰기 명령도 골라야 한다.
+
+        다시 쓰기 쪽이 자료를 ("image", "file") 로 따로 세던 동안, 동영상만 있는
+        주제는 '자료 자리 없음' 경고가 떠도 명령이 '없습니다' 하고 건너뛰었다
+        (2026-12-05 t-345·t-646·t-651).
+        """
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        # 실제 t-345 의 모양: 설명 없는 동영상 여럿, 날짜·사람만 적은 본문.
+        # (한 문단짜리 본문이면 발행 때 자리표가 자동으로 붙어 검사에 안 걸린다.)
+        ids = ["msg-1", "msg-2", "msg-3"]
+        thread = {"id": "t-345", "title": "동영상 모음", "message_ids": ids}
+        msgs = [{"id": i, "kind": "video", "text": "동영상", "nickname": n}
+                for i, n in zip(ids, ["김종원", "홍길동", "김종원"])]
+        body = ("설명 글 없이 동영상만 올라온 기록이다.\n\n"
+                "- 2026-02-20 김종원\n- 2026-05-08 홍길동\n- 2026-07-06 김종원\n\n"
+                "세 건 가운데 두 건이 김종원이다.")
+        with mock.patch.object(cu, "load_reports",
+                               return_value={"t-345": {"report": body}}), \
+                mock.patch.object(cu, "read_messages", return_value=msgs):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                cu.rewrite_unstructured_reports([thread], "opus", [], dry_run=True)
+        self.assertIn("[dry-run] t-345", out.getvalue())
+
 
 class AiReportTests(unittest.TestCase):
     """AI 보고서(output/ai-reports/) 로더와 규칙.

@@ -25,10 +25,10 @@ from scripts import pii
 from scripts import tags as taglib
 from scripts import warnlog
 from scripts.topic_reports import (
-    MEDIA_KINDS,
     apply_ai_reports,
     apply_reports,
     content_chars,
+    count_assets,
     digest_stale_note,
     load_ai_reports,
     load_reports,
@@ -898,19 +898,15 @@ def build_data(
     # 자동으로 끼운다. 그래서 검사도 **자동으로 끼운 뒤의 본문**을 봐야 한다 —
     # 원본만 보면 이미 잘 붙는 주제까지 위반으로 세어(실측 231개 vs 실제 140개)
     # 숫자가 겁만 주고 쓸모가 없어진다.
-    asset_count: Counter[str] = Counter()
+    # 자료 수는 다시 쓰기 명령(classify_unsorted)과 같은 함수로 센다 — count_assets.
     msgs_by_thread: dict[str, list[dict]] = defaultdict(list)
     for m in out_messages:
         tid = m.get("thread_id")
-        if not tid:
-            continue
-        msgs_by_thread[tid].append(m)
-        if m.get("kind") in MEDIA_KINDS or m.get("is_file_share"):
-            asset_count[tid] += 1
-        asset_count[tid] += len(m.get("urls") or [])
+        if tid:
+            msgs_by_thread[tid].append(m)
     gaps = structure_gaps([
         {**t,
-         "asset_count": asset_count.get(t["id"], 0),
+         "asset_count": count_assets(msgs_by_thread.get(t["id"], [])),
          "report": place_context_anchors(t.get("report") or "",
                                          msgs_by_thread.get(t["id"], []))}
         for t in threads_meta

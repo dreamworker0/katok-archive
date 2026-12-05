@@ -78,6 +78,7 @@ from scripts.topic_reports import (  # noqa: E402
     REPORT_RULES,
     REPORTS_DIR,
     content_chars,
+    count_assets,
     load_reports,
     parse_report,
     place_context_anchors,
@@ -931,16 +932,11 @@ def rewrite_unstructured_reports(threads: list[dict], model: str,
         if not r:
             continue
         tmsgs = msgs_by_thread.get(t["id"], [])
-        assets = sum(
-            (1 if (m.get("kind") in ("image", "file") or m.get("is_file_share")) else 0)
-            + len(m.get("urls") or [])
-            for m in tmsgs
-        )
         rows.append({
             **t,
             "report": place_context_anchors(r["report"], tmsgs),
             "count": len(t.get("message_ids") or []),
-            "asset_count": assets,
+            "asset_count": count_assets(tmsgs),
         })
     gaps = structure_gaps(rows)
     if not gaps:

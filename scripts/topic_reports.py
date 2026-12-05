@@ -332,6 +332,22 @@ def digest_needs_sections(digest: dict, thread_count: int) -> bool:
 MEDIA_KINDS = frozenset({"image", "video", "file"})
 
 
+def count_assets(messages: list[dict]) -> int:
+    """한 주제의 자료(사진·동영상·파일·링크) 수. `structure_gaps` 의 asset_count.
+
+    발행 검사(build_site)와 다시 쓰기(classify_unsorted --rewrite-unstructured)가
+    이 함수 하나로 센다. 다시 쓰기 쪽이 따로 ("image", "file") 로 세던 동안에는
+    동영상만 있는 주제가 발행 검사에는 '자료 자리 없음' 으로 걸리는데 다시 쓰기는
+    '없습니다' 하고 건너뛰어, 경고가 명령으로는 영영 안 풀렸다(2026-12-05 실측:
+    t-345·t-646·t-651).
+    """
+    return sum(
+        (1 if (m.get("kind") in MEDIA_KINDS or m.get("is_file_share")) else 0)
+        + len(m.get("urls") or [])
+        for m in messages
+    )
+
+
 def sanitize_anchors(body: str, messages: list[dict]) -> tuple[str, list[str]]:
     """본문의 자리표를 검증한다. (고친 본문, 버린 자리표 목록)
 
