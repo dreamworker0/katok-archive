@@ -9,6 +9,7 @@
   threads.json         스레드 요약 — 멤버가 보는 본문(원문 대신)
   media.json           사진·첨부 목록 — 멤버 읽기
   my-messages.json     멤버별 '내가 쓴 글' — 본인만 읽기
+  my-recap.json        멤버별 '나의 2026' 한 사람 글 — 본인만 읽기(recap_payload)
   digests.json         주제별 지식 문서
   graph.json           지식 그래프(노드·엣지 벌크 2문서)
   messages-source.json 원본 전체 — 관리자 전용(P2 개별 숨김에 사용)
@@ -314,6 +315,12 @@ def plan_documents(payload: dict, mine_cap: int = CHUNK_BYTES) -> list[dict]:
             docs.append({"collection": "myMessages", "id": doc_id, "owner": email,
                          "bytes": _nbytes(body), "chunked": True,
                          "largest_item": max((_nbytes(it) for it in part), default=0)})
+    # '나의 2026' 한 사람 글 — '내 글' 조각 자리에 따로 한 장(upload_firestore.js
+    # recapDocsFor). 그 사람의 조각 묶음에 끼어 세이므로 항목 하나짜리 조각으로 적는다.
+    for email, note in (payload.get("my_recap") or {}).items():
+        n = _nbytes({"recap": note})
+        docs.append({"collection": "myMessages", "id": "%s/parts/recap" % email,
+                     "owner": email, "bytes": n, "chunked": True, "largest_item": n})
     return docs
 
 
@@ -347,6 +354,34 @@ def size_warnings(docs: list[dict]) -> list[str]:
                 out.append("%s/%s 문서가 %dKB — 검사 한도(%dKB)의 80%% 를 넘었습니다. "
                            "닿기 전에 나눠 담을 길을 정하세요."
                            % (coll, d["id"], d["bytes"] // 1024, DOC_LIMIT // 1024))
+    return out
+
+
+RECAP_NOTES = OUTPUT / "recap-notes.json"
+
+
+def recap_payload(notes: dict, members: list[dict], my_messages: dict,
+                  published_ids: set[str]) -> dict[str, dict]:
+    """'나의 2026' 한 사람 글(scripts/recap_notes.py) 중 지금 실어도 되는 것만.
+
+    본인 문서 아래(myMessages/{이메일}/parts/recap)에 실리므로 본인만 읽는다. 그래도
+    빼는 경우가 셋이다:
+      - 본인 글 문서가 없다 — 머리 문서가 없으면 규칙상 조각을 못 읽고, 탈퇴·제외된
+        사람이다.
+      - 쓸 때의 대화명 묶음과 지금의 연결이 다르다 — 관리자가 연결을 고쳤으면 그
+        글은 다른 사람의 글을 읽고 쓴 것일 수 있다.
+      - 근거로 댄 주제가 하나라도 발행에서 빠졌다 — 숨김·삭제 요청된 이야기가 글에
+        남아 있을 수 있다. 다시 쓰면(recap_notes) 돌아온다.
+    """
+    nick_of = {m["email"]: sorted(m.get("nicknames") or []) for m in members}
+    out: dict[str, dict] = {}
+    for email, n in (notes or {}).items():
+        if email not in my_messages or nick_of.get(email) != sorted(n.get("nicknames") or []):
+            continue
+        if not n.get("note") or any(s not in published_ids for s in n.get("sources") or []):
+            continue
+        out[email] = {"note": n["note"], "themes": list(n.get("themes") or [])[:4],
+                      "sources": list(n.get("sources") or [])}
     return out
 
 
@@ -666,6 +701,12 @@ def build_payload() -> dict:
         t.pop("ai_checked", None)
         t.pop("ai_models", None)
 
+    my_recap = recap_payload(
+        build_site._read_json(RECAP_NOTES) if RECAP_NOTES.exists() else {},
+        members, my_messages, {t["id"] for t in threads_pub})
+    # 본인만 읽지만 AI 가 쓴 글이라 가린다 — 본문에 연락처가 옮겨졌을 수 있다.
+    my_recap, _hm = pii.mask_tree(my_recap, allow)
+
     threads_pub, h1 = pii.mask_tree(threads_pub, allow)
     ai_reports, _hr = pii.mask_tree(ai_reports, allow)
     digests_pub, h2 = pii.mask_tree(data["digests"], allow)
@@ -681,6 +722,7 @@ def build_payload() -> dict:
         "ai_reports": ai_reports,
         "media": media,
         "my_messages": my_messages,
+        "my_recap": my_recap,
         "digests": digests_pub,
         "graph": graph,
         "members": members,
@@ -717,6 +759,7 @@ def write_payload(payload: dict) -> None:
     dump("ai-reports.json", payload["ai_reports"])
     dump("media.json", payload["media"])
     dump("my-messages.json", payload["my_messages"])
+    dump("my-recap.json", payload.get("my_recap") or {})
     dump("digests.json", payload["digests"])
     dump("graph.json", payload["graph"])
     dump("members.json", payload["members"])

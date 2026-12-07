@@ -32,6 +32,12 @@
   /** '큰 이야기'로 고르지 않는 분야 — 인사·잡담은 한 해를 대표하는 이야기가 아니다. */
   var SMALL_TALK = { chat: 1, members: 1 };
 
+  /** '자주 꺼낸 이야기' 에 넣지 않는 말 — 어느 주제에나 붙는 흔한 꼬리표다. */
+  var GENERIC_KW = {
+    "사진 공유": 1, "링크 공유": 1, "동영상 공유": 1, "파일 공유": 1,
+    "인사": 1, "멤버 초대": 1, "자기소개": 1, "잡담": 1,
+  };
+
   /** 이 기준보다 적게 함께했으면 숫자보다 '방의 이야기'를 앞에 둔다. */
   var LIGHT_TOPICS = 5;
 
@@ -89,6 +95,48 @@
     // 분야가 모자라면 남은 큰 것으로 채운다
     pool.forEach(function (t) { if (out.length < n && out.indexOf(t) === -1) out.push(t); });
     return out;
+  }
+
+  /**
+   * 내가 자주 꺼낸 이야기 — 함께한 주제의 키워드 가운데 방 전체보다 유난히 많은 것.
+   *
+   * 숫자만 늘어놓은 리캡이 '사람을 숫자로만 설명한다' 는 말을 들었다(2026-12-07).
+   * 무슨 이야기를 했는지 말해 주는 가장 가까운 재료가 주제 키워드다. 많이 나온 순으로만
+   * 고르면 누구에게나 '데이터 보안·구글 워크스페이스' 가 나오므로, 방 전체에서의 몫과
+   * 견준 쏠림(lift, 4 에서 자른다)을 곱한다. 두 주제 이상에 나온 것만 쓴다.
+   *
+   * 사람 이름이 든 키워드는 뺀다 — 저장 이미지에 들어가 밖으로 나갈 수 있다.
+   * AI 가 쓴 한 사람 글(themes)이 있으면 화면은 그쪽을 먼저 쓴다(recap.js).
+   */
+  function myThemes(joined, yearThreads, n) {
+    var people = [];
+    var seen = {};
+    yearThreads.forEach(function (t) {
+      (t.participants || []).forEach(function (p) {
+        p = String(p || "").trim();
+        if (p.length >= 2 && !seen[p] && !/^\(.*\)$/.test(p)) { seen[p] = 1; people.push(p); }
+      });
+    });
+    var all = {}, mine = {};
+    yearThreads.forEach(function (t) {
+      (t.keywords || []).forEach(function (k) { all[k] = (all[k] || 0) + 1; });
+    });
+    var mineN = 0;
+    joined.forEach(function (t) {
+      if (SMALL_TALK[t.category]) return;
+      mineN++;
+      (t.keywords || []).forEach(function (k) { mine[k] = (mine[k] || 0) + 1; });
+    });
+    var total = yearThreads.length || 1;
+    return Object.keys(mine).filter(function (k) {
+      if (mine[k] < 2 || GENERIC_KW[k]) return false;
+      return !people.some(function (p) { return k.indexOf(p) !== -1; });
+    }).map(function (k) {
+      var lift = (mine[k] / (mineN || 1)) / (all[k] / total);
+      return { label: k, n: mine[k], score: mine[k] * Math.min(lift, 4) };
+    }).sort(function (a, b) {
+      return b.score - a.score || b.n - a.n || (a.label < b.label ? -1 : 1);
+    }).slice(0, n).map(function (x) { return x.label; });
   }
 
   /**
@@ -223,12 +271,13 @@
       slot: slot, season: season,
       topCats: topCats, catQuiz: catQuiz, catLabel: catLabel,
       opened: opened, longest: longest,
+      themes: myThemes(joined, yearThreads, 5),
       big: big, missed: missed,
     };
   }
 
   var api = {
-    build: build, slotOf: slotOf, seasonOf: seasonOf,
+    build: build, slotOf: slotOf, seasonOf: seasonOf, myThemes: myThemes,
     SLOTS: SLOTS, SEASONS: SEASONS, LIGHT_TOPICS: LIGHT_TOPICS,
   };
   if (typeof window !== "undefined") window.RecapData = api;

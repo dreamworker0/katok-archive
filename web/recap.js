@@ -12,7 +12,13 @@
  *  - 글쓰기는 고르기로 대신할 수 있다(올해의 한 줄 보기 단추).
  *
  * 보이는 것은 본인 것뿐이다. 다른 사람의 이름은 숫자로만(함께한 사람 N명) 나온다.
- * 저장 이미지에는 내 대화명·숫자·한 줄만 넣는다 — 밖으로 나갈 수 있는 그림이다.
+ * 저장 이미지에는 내 대화명·자주 꺼낸 이야기·AI 한 사람 글·한 줄과 숫자 한 줄만
+ * 넣는다 — 밖으로 나갈 수 있는 그림이다. 키워드와 AI 글은 사람 이름을 걸러 둔 것이다
+ * (recap-calc.js myThemes, scripts/recap_notes.py check_note).
+ *
+ * 숫자만으로 사람을 설명하지 않는다(2026-12-07). '올해 나의 이야기' 카드가 AI 가 쓴
+ * 한 사람 글(본인만 읽는 문서 — boot.js loadRecapNote)과 자주 꺼낸 이야기로 시작하고,
+ * 숫자는 그 아래 한 줄로만 남는다.
  *
  * 로컬 미리보기(site/, 세션 없음)에서는 대화명을 골라 그 사람 기준으로 볼 수 있다.
  * 원문(myMessages)이 없으니 주제 참여만으로 계산한 판이 나온다.
@@ -68,6 +74,55 @@
             "이 이야기 읽으러 가기 →</button></div>"
           : "") +
         "</div>";
+    }
+
+    function fmt(n) { return Number(n || 0).toLocaleString("ko-KR"); }
+
+    /** 자주 꺼낸 이야기 — AI 글의 themes 가 있으면 그쪽, 없으면 키워드에서 고른 것. */
+    function themesOf(d) {
+      var n = rs().note;
+      return (n && n.themes && n.themes.length ? n.themes : d.themes || []).slice(0, 4);
+    }
+
+    /** 숫자는 한 줄로만 — 사람을 숫자로 설명하지 않는다. */
+    function tallyText(d) {
+      var bits = [];
+      if (d.joinedCount) bits.push("함께한 이야기 " + fmt(d.joinedCount));
+      if (d.msgs) bits.push("건넨 말 " + fmt(d.msgs));
+      if (d.shares.total) bits.push("나눈 자료 " + fmt(d.shares.total));
+      if (d.mates) bits.push("같은 자리 " + fmt(d.mates) + "명");
+      return bits.join(" · ");
+    }
+
+    /** 올해 나의 이야기 — AI 한 사람 글, 자주 꺼낸 이야기, 그 바탕이 된 이야기. */
+    function mineCard(d, me) {
+      var note = rs().note;
+      var themes = themesOf(d);
+      if (!note && themes.length < 2) return null;
+      var byId = {};
+      d.joined.forEach(function (t) { byId[t.id] = t; });
+      var src = note ? (note.sources || []).map(function (id) { return byId[id]; })
+        .filter(Boolean).slice(0, 3) : [];
+      var tally = tallyText(d);
+      return {
+        id: "mine", theme: "warm",
+        html: '<p class="rc-kicker">올해 나의 이야기</p>' +
+          '<h2 class="rc-h">' + me + "님은 올해<br>이런 이야기를 나누셨어요</h2>" +
+          (note
+            ? '<p class="rc-note">' + esc(note.note) + "</p>" +
+              '<p class="rc-help">올해 함께한 이야기와 남기신 글을 AI 가 읽고 쓴 글이에요. 나만 볼 수 있어요.</p>'
+            : "") +
+          (themes.length
+            ? '<p class="rc-small">자주 꺼낸 이야기</p><div class="rc-chips">' + themes.map(function (t, i) {
+                return '<span class="rc-chip' + (i ? "" : " first") + '">' + esc(t) + "</span>";
+              }).join("") + "</div>"
+            : "") +
+          (src.length
+            ? '<p class="rc-small">이 글의 바탕이 된 이야기</p><div class="rc-stories">' +
+              src.map(function (t) { return storyRow(t, "src"); }).join("") + "</div>"
+            : "") +
+          (tally ? '<p class="rc-tally">' + esc(tally) + "</p>" : ""),
+      };
     }
 
     function quizCard(id, q, ask, meta, reveal) {
@@ -180,10 +235,14 @@
           }).slice(0, 4).map(function (t) { return storyRow(t, "joined"); }).join("") + "</div>",
       } : null;
 
+      var mine = mineCard(d, me);
       if (light) {
+        if (mine) cards.push(mine);
         if (joinedCard) cards.push(joinedCard);
         cards.push(bigCard);
         if (missedCard) cards.push(missedCard);
+      } else if (mine) {
+        cards.push(mine);
       } else {
         cards.push({
           id: "numbers", theme: "warm",
@@ -297,44 +356,112 @@
           '<button type="button" class="rc-btn" data-rc="again">처음부터 다시 보기</button>' +
           '<button type="button" class="rc-btn ghost" data-view="summary">아카이브로 돌아가기</button>' +
           "</div>" +
-          '<p class="rc-small">저장 이미지에는 내 대화명·숫자·한 줄만 들어가요.</p>',
+          '<p class="rc-small">저장 이미지에는 내 대화명·자주 꺼낸 이야기·나의 이야기 글·한 줄이 들어가요. ' +
+          "다른 분의 이름은 들어가지 않아요.</p>",
       });
       return cards;
     }
 
     // ---------------------------------------------------------------- 저장 카드 그리기
 
+    /** 저장 카드에 까는 연말 그림(2026-12-07, 코덱스로 한 번 그린 것 — web/art/recap-*).
+     *
+     *  바탕은 모두 같고, '2026년' 양옆 두 자리에 그 사람이 자주 머문 분야의 조각을 얹어
+     *  사람마다 다른 카드가 된다. 조각은 검은 바탕 그림이라 'screen' 으로 섞으면 검정이
+     *  사라진다. 사람마다 그림을 새로 그리지 않은 까닭: 검수할 그림이 사람 수만큼 늘고,
+     *  사람마다의 관심사를 다른 회사 AI 로 보내야 했다. 분야로 고르면 그림은 12장으로 끝난다.
+     *  그림을 못 받아도(오프라인·느린 망) 예전 바탕으로 그려서 저장은 된다. */
+    var ART_MOTIFS = ["projects", "ai-tools", "ai-models", "hwp", "infra", "welfare-practice",
+                      "news-articles", "events", "community", "governance", "chat"];
+    var artCache = {};
+    function artImage(src) {
+      if (!artCache[src]) {
+        artCache[src] = new Promise(function (resolve) {
+          var im = new Image();
+          im.onload = function () { resolve(im); };
+          im.onerror = function () { resolve(null); };
+          im.src = src;
+        });
+      }
+      return artCache[src];
+    }
+    /** 두 자리에 얹을 분야 — 자주 머문 분야 순. 모자라면 머그잔(잡담)과 등불(커뮤니티). */
+    function motifCats(d) {
+      var out = [];
+      (d.topCats || []).forEach(function (c) {
+        if (ART_MOTIFS.indexOf(c.id) !== -1 && c.id !== "chat" && out.indexOf(c.id) === -1) out.push(c.id);
+      });
+      ["chat", "community"].forEach(function (id) { if (out.length < 2 && out.indexOf(id) === -1) out.push(id); });
+      return out.slice(0, 2);
+    }
+    function loadArt(d) {
+      return Promise.all([artImage("art/recap-bg.webp")].concat(motifCats(d).map(function (id) {
+        return artImage("art/recap-motif-" + id + ".webp");
+      }))).then(function (r) { return { bg: r[0], motifs: r.slice(1) }; });
+    }
+
+    /** 코덱스가 그린 겨울밤 바탕. 그림이 이미 어두워서 가운데만 아주 살짝 덮는다. */
+    function drawArtBackground(g, W, H, img) {
+      g.drawImage(img, 0, 0, W, H);
+      var shade = g.createLinearGradient(0, 0, 0, H);
+      shade.addColorStop(0, "rgba(20,15,12,0)");
+      shade.addColorStop(0.35, "rgba(20,15,12,.18)");
+      shade.addColorStop(0.8, "rgba(20,15,12,.18)");
+      shade.addColorStop(1, "rgba(20,15,12,0)");
+      g.fillStyle = shade;
+      g.fillRect(0, 0, W, H);
+    }
+
+    /** 분야 조각 둘 — '2026년' 양옆. 이름이 길면 조금 작게, 바깥으로 민다. */
+    function drawMotifs(g, W, motifs, nameW) {
+      var half = nameW / 2;
+      var size = half > 230 ? 150 : 180;
+      var off = Math.min(400, Math.max(330, half + size / 2 + 20));
+      g.save();
+      g.globalCompositeOperation = "screen";
+      motifs.forEach(function (im, i) {
+        if (!im) return;
+        var cx = i ? W / 2 + off : W / 2 - off;
+        g.drawImage(im, cx - size / 2, 392 - size / 2, size, size);
+      });
+      g.restore();
+    }
+
     /** 저장 카드 — 화면과 같은 겨울밤 바탕에 금빛. 단톡방에 올려도 연말 행사 그림으로
      *  읽히게 한다. 별 자리는 고정이다(그릴 때마다 바뀌면 다시 저장한 그림이 달라진다). */
-    function drawCard(d) {
+    function drawCard(d, art) {
       var cv = document.getElementById("rcCard");
       if (!cv || !cv.getContext) return;
       var g = cv.getContext("2d"), W = cv.width, H = cv.height;
       var GOLD = "#F4C76B", CORAL = "#DF8B6D", INK = "#FFF8EE", SOFT = "#D4C4B2";
 
-      var bg = g.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, "#1A1411");
-      bg.addColorStop(0.55, "#241B17");
-      bg.addColorStop(1, "#17201A");
-      g.fillStyle = bg;
-      g.fillRect(0, 0, W, H);
-      [[W * 0.86, H * 0.1, 520, "rgba(244,199,107,.22)"], [W * 0.1, H * 0.92, 560, "rgba(223,139,109,.20)"],
-       [W * 0.5, H * 0.26, 420, "rgba(244,199,107,.10)"]].forEach(function (c) {
-        var r = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], c[2]);
-        r.addColorStop(0, c[3]);
-        r.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = r;
+      if (art && art.bg) {
+        drawArtBackground(g, W, H, art.bg);
+      } else {
+        var bg = g.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, "#1A1411");
+        bg.addColorStop(0.55, "#241B17");
+        bg.addColorStop(1, "#17201A");
+        g.fillStyle = bg;
         g.fillRect(0, 0, W, H);
-      });
-      [[120, 160, 4, 1], [930, 220, 5, 0], [820, 520, 3, 1], [180, 760, 4, 0], [960, 980, 4, 1],
-       [90, 1180, 3, 0], [640, 110, 3, 0], [300, 420, 2, 1], [990, 700, 3, 0], [520, 1290, 3, 1]]
-        .forEach(function (p) {
-          g.fillStyle = p[3] ? "rgba(244,199,107,.9)" : "rgba(255,248,238,.85)";
-          g.shadowColor = p[3] ? "rgba(244,199,107,.9)" : "rgba(255,248,238,.8)";
-          g.shadowBlur = 14;
-          g.beginPath(); g.arc(p[0], p[1], p[2], 0, Math.PI * 2); g.fill();
+        [[W * 0.86, H * 0.1, 520, "rgba(244,199,107,.22)"], [W * 0.1, H * 0.92, 560, "rgba(223,139,109,.20)"],
+         [W * 0.5, H * 0.26, 420, "rgba(244,199,107,.10)"]].forEach(function (c) {
+          var r = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], c[2]);
+          r.addColorStop(0, c[3]);
+          r.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = r;
+          g.fillRect(0, 0, W, H);
         });
-      g.shadowBlur = 0;
+        [[120, 160, 4, 1], [930, 220, 5, 0], [820, 520, 3, 1], [180, 760, 4, 0], [960, 980, 4, 1],
+         [90, 1180, 3, 0], [640, 110, 3, 0], [300, 420, 2, 1], [990, 700, 3, 0], [520, 1290, 3, 1]]
+          .forEach(function (p) {
+            g.fillStyle = p[3] ? "rgba(244,199,107,.9)" : "rgba(255,248,238,.85)";
+            g.shadowColor = p[3] ? "rgba(244,199,107,.9)" : "rgba(255,248,238,.8)";
+            g.shadowBlur = 14;
+            g.beginPath(); g.arc(p[0], p[1], p[2], 0, Math.PI * 2); g.fill();
+          });
+        g.shadowBlur = 0;
+      }
       // 금빛 테두리
       g.strokeStyle = "rgba(244,199,107,.45)";
       g.lineWidth = 4;
@@ -360,38 +487,93 @@
       g.fillStyle = glow(W / 2 - 200, W / 2 + 200);
       g.fillText(YEAR + "년", W / 2, 410);
       g.shadowBlur = 0;
+      g.font = font(900, 92);
+      if (art && art.motifs) drawMotifs(g, W, art.motifs, g.measureText(nameText(d).slice(0, 12) + "님의").width);
 
-      var rows = [];
-      if (d.joinedCount) rows.push([String(d.joinedCount), "개의 이야기에 함께했어요"]);
-      if (d.msgs) rows.push([String(d.msgs), "번 말을 건넸어요"]);
-      if (d.shares.total) rows.push([String(d.shares.total), "개를 나눴어요"]);
-      if (d.topCats[0]) rows.push(["", d.topCats[0].label + "에 자주 머물렀어요"]);
-      if (!rows.length) rows.push(["", "올해의 이야기를 함께 돌아봤어요"]);
-      var y = 570;
-      rows.slice(0, 4).forEach(function (r) {
-        g.fillStyle = "rgba(255,248,238,.07)";
-        roundRect(g, 140, y - 70, W - 280, 110, 28);
+      // 자주 꺼낸 이야기 — 금빛 알약을 가운데 맞춰 한두 줄로
+      var y = 500;
+      var themes = themesOf(d);
+      if (themes.length) {
+        g.fillStyle = GOLD;
+        g.font = font(800, 32);
+        g.fillText("자주 꺼낸 이야기", W / 2, y);
+        g.font = font(700, 34);
+        var pills = themes.map(function (t) { return { t: t, w: g.measureText(t).width + 56 }; });
+        var lines = [[]], lw = [0];
+        pills.forEach(function (p) {
+          var k = lines.length - 1;
+          if (lines[k].length && lw[k] + 16 + p.w > W - 240) { lines.push([]); lw.push(0); k++; }
+          lw[k] += (lines[k].length ? 16 : 0) + p.w;
+          lines[k].push(p);
+        });
+        y += 34;
+        lines.slice(0, 2).forEach(function (ln, k) {
+          var x = (W - lw[k]) / 2;
+          ln.forEach(function (p, i) {
+            var first = i === 0 && k === 0;
+            g.fillStyle = first ? glow(x, x + p.w) : "rgba(255,248,238,.08)";
+            roundRect(g, x, y, p.w, 66, 33);
+            g.fill();
+            if (!first) {
+              g.strokeStyle = "rgba(248,224,186,.30)";
+              g.lineWidth = 2;
+              g.stroke();
+            }
+            g.fillStyle = first ? "#1C1410" : INK;
+            g.fillText(p.t, x + p.w / 2, y + 45);
+            x += p.w + 16;
+          });
+          y += 82;
+        });
+        y += 20;
+      }
+
+      // 나의 이야기 — AI 한 사람 글. 없으면 자주 머문 분야 한 줄
+      var note = rs().note;
+      if (note && note.note) {
+        // 글이 길면 글자를 줄여 끝까지 담는다 — 잘린 글은 '…' 로 끝나 읽다 만 느낌이 남는다
+        var px = 34, lh = 54, maxLines = 2, wrapped = [];
+        [34, 32, 30, 28, 26].some(function (size) {
+          px = size; lh = Math.round(size * 1.55);
+          g.font = font(500, px);
+          maxLines = Math.max(2, Math.floor((1066 - y - 56) / lh));   // 상자 아래 끝 ≤ 1066 — 숫자 줄 자리
+          wrapped = wrapText(g, note.note, W - 320, 99);
+          return wrapped.length <= maxLines;
+        });
+        wrapped = wrapText(g, note.note, W - 320, maxLines);
+        var boxH = wrapped.length * lh + 56;
+        g.fillStyle = "rgba(255,248,238,.06)";
+        roundRect(g, 140, y, W - 280, boxH, 28);
         g.fill();
         g.strokeStyle = "rgba(248,224,186,.22)";
         g.lineWidth = 2;
         g.stroke();
-        if (r[0]) {
-          g.font = font(900, 58);
-          g.textAlign = "right";
-          g.fillStyle = glow(200, 330);
-          g.fillText(r[0], 330, y + 6);
-          g.font = font(600, 38);
-          g.textAlign = "left";
-          g.fillStyle = SOFT;
-          g.fillText(r[1], 350, y + 2);
-        } else {
-          g.font = font(600, 38);
-          g.textAlign = "center";
-          g.fillStyle = SOFT;
-          g.fillText(r[1], W / 2, y + 2);
-        }
-        y += 140;
-      });
+        g.fillStyle = INK;
+        var top = y;
+        wrapped.forEach(function (ln, i) { g.fillText(ln, W / 2, top + 28 + px + i * lh); });
+        y = top + boxH + 42;
+      } else if (d.topCats[0]) {
+        g.fillStyle = "rgba(255,248,238,.07)";
+        roundRect(g, 140, y, W - 280, 110, 28);
+        g.fill();
+        g.font = font(600, 38);
+        g.fillStyle = SOFT;
+        g.fillText(d.topCats[0].label + "에 자주 머물렀어요", W / 2, y + 68);
+        y += 160;
+      } else if (!themes.length) {
+        g.font = font(600, 38);
+        g.fillStyle = SOFT;
+        g.fillText("올해의 이야기를 함께 돌아봤어요", W / 2, 640);
+        y = 720;
+      }
+
+      // 숫자는 한 줄로만
+      var tally = tallyText(d);
+      if (tally) {
+        g.font = font(600, 28);
+        g.fillStyle = "rgba(212,196,178,.85)";
+        g.fillText(fitText(g, tally, W - 240), W / 2, Math.min(y, 1112));
+      }
       g.textAlign = "center";
       var line = rs().line;
       if (line) {
@@ -409,6 +591,36 @@
         g.font = font(700, 38);
         g.fillText("함께여서 고마웠어요 ✦", W / 2, 1210);
       }
+    }
+
+    /** 캔버스에 글을 줄바꿈한다 — 띄어쓰기에서 먼저 끊고, 한 낱말이 넘치면 글자에서.
+     *  maxLines 를 넘으면 마지막 줄 끝을 '…' 로 줄인다. */
+    function wrapText(g, text, maxW, maxLines) {
+      var words = String(text || "").replace(/\s+/g, " ").trim().split(" ");
+      var lines = [], cur = "";
+      words.forEach(function (w) {
+        var next = cur ? cur + " " + w : w;
+        if (g.measureText(next).width <= maxW) { cur = next; return; }
+        if (cur) lines.push(cur);
+        cur = "";
+        Array.prototype.forEach.call(w, function (ch) {
+          if (g.measureText(cur + ch).width > maxW && cur) { lines.push(cur); cur = ""; }
+          cur += ch;
+        });
+      });
+      if (cur) lines.push(cur);
+      if (lines.length > maxLines) {
+        lines = lines.slice(0, maxLines);
+        lines[maxLines - 1] = fitText(g, lines[maxLines - 1] + "…", maxW);
+      }
+      return lines;
+    }
+
+    function fitText(g, text, maxW) {
+      var t = String(text);
+      if (g.measureText(t).width <= maxW) return t;
+      while (t.length > 1 && g.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+      return t.replace(/…$/, "") + "…";
     }
 
     function roundRect(g, x, y, w, h, r) {
@@ -431,16 +643,20 @@
 
     function load(done) {
       var s = rs();
-      if (!state.session) { s.items = null; done(); return; }
-      if (state.mine && state.mine.items) { s.items = state.mine.items; done(); return; }
+      if (!state.session) { s.items = null; s.note = null; done(); return; }
       if (s.loading) return;
       s.loading = true;
       el.view.innerHTML = '<div class="rc-wrap"><p class="hint">나의 ' + YEAR + "년을 모으는 중…</p></div>";
-      state.session.requests.loadMine().then(
-        function (items) { s.loading = false; s.items = items || []; done(); },
+      var req = state.session.requests;
+      var items = state.mine && state.mine.items
+        ? Promise.resolve(state.mine.items)
         // 원문을 못 받아도 주제 참여만으로 보여 준다 — 리캡 전체를 막을 일은 아니다
-        function () { s.loading = false; s.items = null; done(); }
-      );
+        : req.loadMine().then(function (x) { return x || []; }, function () { return null; });
+      // 한 사람 글이 없거나 못 읽어도 키워드로 같은 카드를 채운다
+      var note = req.loadRecapNote ? req.loadRecapNote() : Promise.resolve(null);
+      Promise.all([items, note]).then(function (r) {
+        s.loading = false; s.items = r[0]; s.note = r[1] || null; done();
+      });
     }
 
     function previewPicker() {
@@ -500,8 +716,9 @@
       if (rev && s.revealJust) { rev.scrollIntoView({ block: "nearest" }); }
       s.revealJust = false;
       if (c.id === "end") {
-        var go = function () { drawCard(s.data); };
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+        var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+        // 글꼴과 그림이 다 와야 제대로 그린다. 그림을 못 받으면 loadArt 가 null 을 돌려준다.
+        Promise.all([fonts, loadArt(s.data)]).then(function (r) { drawCard(s.data, r[1]); });
       }
     }
 

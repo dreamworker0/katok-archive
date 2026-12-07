@@ -189,3 +189,38 @@ test("나눈 것: 사진은 장 수로, 올해 것만", () => {
   assert.equal(d.shares.links, 1);
   assert.equal(d.shares.total, 5);
 });
+
+// ---- 자주 꺼낸 이야기 (2026-12-07) — 숫자 대신 무슨 이야기를 했는지
+test("자주 꺼낸 이야기: 흔한 꼬리표와 사람 이름이 든 키워드는 빠진다", () => {
+  const me = "나무늘보";
+  const threads = [
+    thread({ participants: [me, "바람개비"], keywords: ["사진 공유", "바람개비 사례", "급식 앱"] }),
+    thread({ participants: [me], keywords: ["사진 공유", "바람개비 사례", "급식 앱"] }),
+    thread({ participants: [me], keywords: ["급식 앱", "한 번만"] }),
+    thread({ participants: ["바람개비"], keywords: ["다른 이야기"] }),
+  ];
+  const d = R.build({ names: [me], threads, categories: CATS, items: null });
+  assert.deepEqual(d.themes, ["급식 앱"]);
+});
+
+test("자주 꺼낸 이야기: 방 전체에 흔한 말보다 나에게 쏠린 말을 앞에 둔다", () => {
+  const me = "나무늘보";
+  const threads = [];
+  // 방 전체 10주제에 '보안' — 나는 그중 2개에
+  for (let i = 0; i < 10; i++) threads.push(thread({ participants: i < 2 ? [me] : ["다람쥐"], keywords: ["보안"] }));
+  // '점자 안내' 는 나만, 2주제
+  threads.push(thread({ participants: [me], keywords: ["점자 안내"] }));
+  threads.push(thread({ participants: [me], keywords: ["점자 안내"] }));
+  const d = R.build({ names: [me], threads, categories: CATS, items: null });
+  assert.deepEqual(d.themes, ["점자 안내", "보안"]);
+});
+
+test("자주 꺼낸 이야기: 잡담·인사 주제의 키워드는 세지 않는다", () => {
+  const me = "나무늘보";
+  const threads = [
+    thread({ category: "chat", participants: [me], keywords: ["점심"] }),
+    thread({ category: "members", participants: [me], keywords: ["점심"] }),
+  ];
+  const d = R.build({ names: [me], threads, categories: CATS, items: null });
+  assert.deepEqual(d.themes, []);
+});

@@ -134,6 +134,11 @@
 .rc-help { margin: 0; font-size: 14px; color: var(--ink-faint); }
 .rc-help--big { margin-top: 18px; font-size: 15px; color: var(--rc-gold); font-weight: 700; }
 .rc-small { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-soft); }
+/* 올해 나의 이야기 — AI 한 사람 글. 숫자 대신 이 글이 카드의 중심이다 */
+.rc-note { margin: 0; padding: 16px 18px; border-radius: 18px; background: var(--surface);
+  border: 1px solid var(--line-strong); font-size: 17px; line-height: 1.75; color: #fff8ee; }
+/* 숫자는 한 줄로만, 흐리게 */
+.rc-tally { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-faint); }
 
 .rc-big-num { display: flex; flex-direction: column; padding: 14px 18px; border-radius: 18px;
   background: var(--surface); border: 1px solid var(--line); }

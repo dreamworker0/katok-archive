@@ -428,3 +428,12 @@ test("writeBatches: 문서 수와 바이트를 함께 센다 — 요청 10MiB �
   assert.equal(up.writeBatches(Array(5).fill({ id: "y" }), 2, 1e9).length, 3, "문서 수로도 나뉜다");
   assert.deepEqual(up.writeBatches([], 450, 1000), []);
 });
+
+test("recapDocsFor: '나의 2026' 글은 '내 글' 조각 자리에, 머리 문서가 있는 사람 것만", () => {
+  const docs = up.recapDocsFor(
+    { "a@x.com": { note: "글", themes: ["가", "나"], sources: ["t-1"] }, "b@x.com": { note: "글" } },
+    { "a@x.com": [{ id: "m1" }] });
+  assert.deepEqual(docs.map((d) => d.id), ["a@x.com/parts/recap"]);
+  assert.equal(docs[0].recap.note, "글");
+  assert.deepEqual(up.recapDocsFor(null, {}), []);
+});

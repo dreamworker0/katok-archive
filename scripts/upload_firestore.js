@@ -282,6 +282,20 @@ function mineDocsFor(mine, members, cap) {
   return { heads, parts };
 }
 
+/** '나의 2026' 한 사람 글(scripts/recap_notes.py)을 '내 글' 조각 자리에 한 장씩 둔다.
+ *
+ *  자리는 myMessages/{이메일}/parts/recap 이다. 새 컬렉션을 두지 않은 까닭: 이 자리는
+ *  이미 **본인만** 읽고(규칙의 parts — 머리 문서가 있을 때만), 연결을 고치거나
+ *  탈퇴하면 보호 장치가 조각째 지운다(functions/guards.js 가 parts 를 모두 훑는다).
+ *  새 컬렉션이면 규칙·보호 장치·탈퇴 처리를 모두 한 벌 더 맞춰야 한다.
+ *  화면의 loadMine 은 001… 만 읽으므로 'recap' 은 섞이지 않는다.
+ *  머리 문서가 없는 사람 것은 싣지 않는다 — 규칙상 읽을 수 없다. */
+function recapDocsFor(recap, mine) {
+  return Object.keys(recap || {})
+    .filter((email) => mine && mine[email])
+    .map((email) => ({ id: `${email}/parts/recap`, recap: recap[email] }));
+}
+
 /** 전량 모드에서 원격의 '내 글' 조각 id 를 모두 찾는다.
  *
  *  하위 컬렉션은 컬렉션 목록(select)에 나오지 않는다. listDocuments 는 머리 문서가
@@ -337,8 +351,9 @@ function publishPlan(p) {
     // '내 글' 조각을 머리보다 **먼저** 쓴다 — meta 와 같은 까닭이다. 머리가 새 조각
     // 수·지문을 가리키는 순간 그 조각들이 이미 있어야 한다. 대장 이름은 따로(조각만의
     // 해시 목록), 실제 자리는 myMessages/{이메일}/parts/{001} 이다.
-    { name: "myMessagesParts", collection: "myMessages", docs: p.mineParts || [],
-      listIds: listMineParts },
+    // '나의 2026' 한 사람 글도 같은 대장·자리에 둔다(recapDocsFor).
+    { name: "myMessagesParts", collection: "myMessages",
+      docs: (p.mineParts || []).concat(p.mineRecaps || []), listIds: listMineParts },
     { name: "myMessages", docs: p.mineDocs },
     // chunks 는 더 이상 발행하지 않는다. 예전 적재분을 지운다.
     { name: "chunks", docs: [] },
@@ -660,6 +675,10 @@ async function main() {
    * 한 사람분이 문서 한 장을 넘으면 조각으로 나눈다(2026-11-11, mineDocsFor).
    */
   const { heads: mineDocs, parts: mineParts } = mineDocsFor(mine, members);
+  // 예전 페이로드에는 이 파일이 없다 — 없으면 한 사람 글 없이 올린다.
+  const recapPath = path.join(PAYLOAD, "my-recap.json");
+  const mineRecaps = recapDocsFor(
+    fs.existsSync(recapPath) ? readPayload("my-recap.json") : {}, mine);
   /* 이번 실행이 전량인지 먼저 정한다 — 계획 출력에도 그대로 쓴다. */
   const prevState = loadState(STATE_PATH);
   const needFull = FORCE_FULL || !prevState || staleState(prevState, Date.now(), FULL_EVERY_DAYS);
@@ -676,7 +695,8 @@ async function main() {
   console.log(`  members ${members.length}명 — 적재하지 않음 (Firestore 가 주인)`);
   const mineMaxParts = mineDocs.reduce((m, d) => Math.max(m, d.parts), 0);
   console.log(`  myMessages ${mineDocs.length}명분 (본인만 읽음)` +
-    (mineParts.length ? ` + 조각 ${mineParts.length}장 (가장 큰 사람 ${mineMaxParts}조각)` : " — 모두 1조각"));
+    (mineParts.length ? ` + 조각 ${mineParts.length}장 (가장 큰 사람 ${mineMaxParts}조각)` : " — 모두 1조각") +
+    (mineRecaps.length ? ` + '나의 2026' 글 ${mineRecaps.length}명` : ""));
   console.log("  messagesSource 적재하지 않음 — 원문은 이 PC 에만 둔다 (남은 것은 지운다)");
   console.log(`  → 멤버가 전체를 읽을 때: ${docCount + 1}회 읽기`);
   console.log(`  이미지 ${images.length}장 (Storage, 지연 로딩)`);
@@ -691,7 +711,7 @@ async function main() {
       planWrites(prevState.collections.aiReports, aiDocs).writes.length +
       planWrites(prevState.collections.media, mediaDocs).writes.length +
       planWrites(prevState.collections.myMessages, mineDocs).writes.length +
-      planWrites(prevState.collections.myMessagesParts, mineParts).writes.length +
+      planWrites(prevState.collections.myMessagesParts, mineParts.concat(mineRecaps)).writes.length +
       planWrites(prevState.collections.digests, digestDocs).writes.length;
     console.log(`  방식: 변경분만 (대장 ${prevState.updated_at || "?"} 기준) — ` +
       `meta 1 + 그래프 최대 2 + 바뀐 문서 ${changed}건`);
@@ -734,7 +754,7 @@ async function main() {
    * publishPlan 의 긴 주석을 함께 볼 것.
    */
   const { before, activate } = splitPlan(publishPlan({
-    meta, threadDocs, aiDocs, mediaDocs, mineDocs, mineParts, digestDocs, graph,
+    meta, threadDocs, aiDocs, mediaDocs, mineDocs, mineParts, mineRecaps, digestDocs, graph,
     now: new Date().toISOString(),
   }));
 
@@ -799,7 +819,7 @@ async function main() {
 
 module.exports = { stableStringify, docHash, planWrites, planUploads, loadState, staleState,
                    syncCollection, cacheHashWarning, publishPlan, splitPlan,
-                   chunkDocs, mineDocsFor, listMineParts, writeBatches, CHUNK_BYTES,
+                   chunkDocs, mineDocsFor, recapDocsFor, listMineParts, writeBatches, CHUNK_BYTES,
                    looksLikeNetwork, CRED_RETRY_WAITS_MS,
                    STATE_VERSION, STATE_PATH };
 

@@ -518,6 +518,14 @@
         }
         return attempt(3);
       },
+      /** '나의 2026' 한 사람 글 — AI 가 그 사람의 한 해를 2~3문장으로 쓴 것.
+       *  자리는 '내 글' 조각 옆(myMessages/{이메일}/parts/recap)이라 본인만 읽는다
+       *  (upload_firestore.js recapDocsFor). 없거나 못 읽으면 null — 리캡은 그대로 돈다. */
+      loadRecapNote: function () {
+        return db.collection("myMessages").doc(email).collection("parts").doc("recap").get()
+          .then(function (d) { return d.exists ? (d.data() || {}).recap || null : null; })
+          .catch(function () { return null; });
+      },
       load: function () {
         return Promise.all([prefs.get(), dels.get()]).then(function (r) {
           var p = r[0].exists ? r[0].data() : {};
