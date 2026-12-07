@@ -69,7 +69,7 @@ def known_names(threads: list[dict], members: list[dict]) -> set[str]:
     """글에 들어가면 안 되는 이름 — 발행본에 나오는 대화명과 명부의 이름 전부.
 
     두 글자 미만은 뺀다. 'AI' 같은 말과 겹치는 한 글자 이름이 멀쩡한 글을 버리게 한다.
-    괄호로 둘러싼 표시명('(알 수 없음)')도 뺀다.
+    괄호로 둘러싼 표시명(카톡이 나간 사람에게 붙이는 이름)도 뺀다.
     """
     out: set[str] = set()
     for t in threads:

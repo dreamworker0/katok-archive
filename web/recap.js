@@ -348,8 +348,11 @@
       // ---- 마무리
       cards.push({
         id: "end", theme: "end",
-        html: '<p class="rc-kicker">' + YEAR + "년, 고마웠어요</p>" +
+        html: '<div class="rc-endhead"><p class="rc-kicker">' + YEAR + "년, 고마웠어요</p>" +
+          '<span class="rc-zoom__hint">그림을 누르면 크게 보여요</span></div>' +
+          '<button type="button" class="rc-zoom" data-rc="zoom" aria-label="저장 카드 크게 보기">' +
           '<canvas id="rcCard" class="rc-canvas" width="1080" height="1350" aria-label="나의 ' + YEAR + ' 카드"></canvas>' +
+          '</button>' +
           '<div class="rc-end-btns">' +
           '<button type="button" class="rc-btn primary" data-rc="save">이미지로 저장</button>' +
           (navigator.share ? '<button type="button" class="rc-btn" data-rc="share">보내기</button>' : "") +
@@ -800,6 +803,8 @@
               if (navigator.canShare && !navigator.canShare(data)) data = { title: "나의 " + YEAR };
               navigator.share(data).catch(function () { /* 사용자가 닫았다 */ });
             });
+          } else if (act === "zoom") {
+            openZoom();
           } else if (act === "again") {
             s.idx = 0; s.answers = {}; s.open = {}; s.month = -1;
             paint();
@@ -836,9 +841,46 @@
       }
     }
 
+    /** 저장 카드를 화면 가득 크게 본다(2026-12-07) — 카드 안 미리보기는 작아서 글이 안 읽힌다.
+     *  그린 캔버스를 그림으로 옮겨 띄우고, 아무 데나 누르거나 Esc 로 닫는다. */
+    function openZoom() {
+      var cv = document.getElementById("rcCard");
+      if (!cv || document.getElementById("rcZoom")) return;
+      var box = document.createElement("div");
+      box.id = "rcZoom";
+      box.className = "rc-zoombox";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-modal", "true");
+      box.setAttribute("aria-label", "저장 카드 크게 보기");
+      var img = document.createElement("img");
+      img.alt = "나의 " + YEAR + " 카드";
+      img.src = cv.toDataURL("image/png");
+      var close = document.createElement("button");
+      close.type = "button";
+      close.className = "rc-zoombox__close";
+      close.setAttribute("aria-label", "닫기");
+      close.textContent = "✕";
+      box.appendChild(img);
+      box.appendChild(close);
+      document.body.appendChild(box);
+      close.focus();
+      box.addEventListener("click", closeZoom);
+    }
+
+    function closeZoom() {
+      var box = document.getElementById("rcZoom");
+      if (box) box.remove();
+      var z = document.querySelector(".rc-zoom");
+      if (z) z.focus();
+    }
+
     function bindKeys() {
       if (keyHandler) return;
       keyHandler = function (e) {
+        if (document.getElementById("rcZoom")) {
+          if (e.key === "Escape") { e.preventDefault(); closeZoom(); }
+          return;
+        }
         if (state.view !== "recap") return;
         if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
         if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
@@ -849,6 +891,7 @@
 
     function destroy() {
       if (keyHandler) { document.removeEventListener("keydown", keyHandler); keyHandler = null; }
+      closeZoom();
       // 다시 들어오면 처음 카드부터. 받아 둔 원문과 한 줄은 그대로 둔다.
       if (state.recap) {
         state.recap.idx = 0; state.recap.answers = {}; state.recap.open = {}; state.recap.month = -1;

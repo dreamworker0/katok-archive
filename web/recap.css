@@ -236,9 +236,22 @@
 .rc-input input:focus { outline: 2px solid var(--rc-gold); outline-offset: 1px; }
 
 /* 마무리 */
-.rc-canvas { width: 100%; max-width: 200px; align-self: center; height: auto; aspect-ratio: 1080 / 1350;
+/* 미리보기는 카드 폭만큼 크게(예전 200px 은 글이 안 읽혔다), 누르면 화면 가득 */
+.rc-zoom { align-self: center; width: min(100%, 360px); padding: 0; border: 0;
+  background: none; border-radius: 18px; cursor: zoom-in; }
+.rc-zoom:focus-visible { outline: 3px solid var(--rc-gold); outline-offset: 3px; }
+.rc-canvas { display: block; width: 100%; height: auto; aspect-ratio: 1080 / 1350;
   border-radius: 18px; border: 1px solid rgba(244, 199, 107, .35);
   box-shadow: 0 14px 36px rgba(0, 0, 0, .45), 0 0 30px rgba(244, 199, 107, .15); }
+.rc-endhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rc-zoom__hint { color: var(--ink-soft); font-size: 13px; font-weight: 600; }
+.rc-zoombox { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(8, 6, 5, .88); cursor: zoom-out; }
+.rc-zoombox img { max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.rc-zoombox__close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(248, 224, 186, .35); background: rgba(42, 33, 28, .9); color: #f8e0ba;
+  font-size: 18px; cursor: pointer; }
 .rc-end-btns { display: grid; gap: 8px; }
 .rc-btn { min-height: 48px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line-strong);
   background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 700; cursor: pointer; }
