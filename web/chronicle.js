@@ -973,7 +973,7 @@
                       '</div>' +
                     '</details>' +
                     '<label class="sr-only" for="chronicleWishInput">2027년 희망의 한마디</label>' +
-                    '<textarea id="chronicleWishInput" class="chronicle-textarea" rows="3" maxlength="140" ' +
+                    '<textarea id="chronicleWishInput" class="chronicle-textarea" rows="2" maxlength="140" ' +
                       'placeholder="2027년 우리 현장과 동료들에게 바라는 희망을 한 줄 남겨 주세요…"></textarea>' +
                     '<div class="chronicle-wish-form__foot">' +
                       '<span class="chronicle-char-count" id="chronicleCharCount">0 / 140</span>' +
@@ -1568,15 +1568,14 @@
       var togglePanelBtn = root.querySelector("#toggleTreePanelBtn");
       var chipsWrapEl = root.querySelector("#chronicleChipsWrap");
       var chipsMoreEl = root.querySelector("#chronicleChipsMore");
-      var chipsExpanded = false;
+      var chipsExpanded = true; // 처음엔 이름을 모두 보여 준다(사용자 요청 2026-12-08)
       var chipsObserver = null;
 
-      /** 이름 칩이 두 줄을 넘칠 때만 '모두 보기'를 보인다. 펼치면 소원 쓰기 칸은 잠시 숨긴다. */
+      /** 이름 칩이 두 줄을 넘칠 때만 '접기/모두 보기' 단추를 보인다. 안쪽 스크롤은 만들지 않는다. */
       function syncChipsMore() {
         chipsWrapEl.classList.toggle("is-expanded", chipsExpanded);
-        wishFormEl.hidden = chipsExpanded;
-        var overflow = wishChipsEl.scrollHeight > wishChipsEl.clientHeight + 2;
-        chipsMoreEl.hidden = !(chipsExpanded || overflow);
+        var overflow = wishChipsEl.scrollHeight > 64; // 두 줄(62px)을 넘는가
+        chipsMoreEl.hidden = !overflow;
         chipsMoreEl.textContent = chipsExpanded ? "접기" : "모두 보기 (" + currentWishes.length + ")";
         chipsMoreEl.setAttribute("aria-expanded", chipsExpanded ? "true" : "false");
       }

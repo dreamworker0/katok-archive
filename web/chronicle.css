@@ -1047,8 +1047,8 @@ body.chronicle-open {
 
 /* 이름 칩: 안쪽 스크롤 없이 두 줄까지만 보이고, 넘치면 '모두 보기'로 펼친다 */
 .chronicle-chips-wrap {
-  padding-bottom: 10px;
-  margin-bottom: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
   border-bottom: 1px solid rgba(255, 240, 220, 0.12);
 }
 .chronicle-ornament-chips {
@@ -1061,7 +1061,7 @@ body.chronicle-open {
 }
 .chronicle-chips-wrap.is-expanded .chronicle-ornament-chips { max-height: none; }
 .chronicle-chips-more {
-  margin-top: 8px;
+  margin-top: 6px;
   border: 0;
   padding: 2px 0;
   background: none;
@@ -1142,7 +1142,7 @@ body.chronicle-open {
   font-weight: 900;
 }
 
-.chronicle-presets-wrap { margin-bottom: 10px; }
+.chronicle-presets-wrap { margin-bottom: 8px; }
 .chronicle-presets-wrap > summary {
   width: max-content;
   font-size: 12px;
@@ -1202,6 +1202,8 @@ body.chronicle-open {
   font-size: 12px;
   color: var(--chr-gold);
 }
+/* 알릴 말이 없을 땐 자리를 차지하지 않게(패널 높이를 아낀다) */
+.chronicle-wish-status:empty { margin: 0; min-height: 0; }
 .chronicle-local-note {
   margin: 10px 0 0;
   padding-top: 8px;
