@@ -87,6 +87,38 @@ def _file_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
+RESAVE_SUFFIX_RE = re.compile(r" \(\d+\)$")
+
+
+def _same_bytes(a: Path, b: Path) -> bool:
+    try:
+        if a.stat().st_size != b.stat().st_size:
+            return False
+    except OSError:
+        return False
+    return _file_digest(a) == _file_digest(b)
+
+
+def drop_resave_copies(files: list[Path]) -> list[Path]:
+    """카톡이 같은 사진을 다시 받으면 'X (1).png' 로 한 벌 더 남긴다 — 그 사본은 뺀다.
+
+    실측 2026-12-08: 12-07 16:35 에 두 사람이 사진을 한 장씩 올렸는데, 다시 받은 날
+    '…163524878.png' 와 '…163524878 (1).png' 가 함께 와서 메시지 2개·파일 3개가 되었고
+    ambiguous_minute 로 둘 다 못 붙었다. 원본 이름이 같은 묶음 안에 있고 내용이
+    똑같을 때만 뺀다 — 내용이 다르면 다른 사진이니 그대로 둔다.
+    """
+    by_name = {path.name: path for path in files}
+    kept: list[Path] = []
+    for path in files:
+        base = RESAVE_SUFFIX_RE.sub("", path.stem)
+        if base != path.stem:
+            original = by_name.get(base + path.suffix)
+            if original is not None and _same_bytes(original, path):
+                continue
+        kept.append(path)
+    return kept
+
+
 def match_image_files(
     records: list[dict[str, object]],
     files: list[Path],
@@ -98,6 +130,7 @@ def match_image_files(
     화면이 그 자리를 <img> 로 그리려다 깨진다. 종류를 먼저 갈라 두면 그 경로가
     아예 없어진다.
     """
+    files = drop_resave_copies(files)
     photo_records = [r for r in records if not _is_video_record(r)]
     video_records = [r for r in records if _is_video_record(r)]
     photo_files = [f for f in files if not _is_video_file(f)]

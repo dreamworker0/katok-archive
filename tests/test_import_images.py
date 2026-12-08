@@ -72,6 +72,46 @@ class ImportImagesTests(unittest.TestCase):
         self.assertEqual(len(unresolved), 3)
         self.assertEqual(unresolved[0].reason, "ambiguous_minute")
 
+    def test_identical_resave_copy_does_not_make_a_minute_ambiguous(self):
+        # 2026-12-07 16:35: 두 사람이 한 장씩 — 다시 받은 날 '(1)' 사본이 끼어 3개가 됐다
+        records = [
+            record("img-000001", "msg-000001", "2026-12-07T16:35+09:00", 1),
+            record("img-000002", "msg-000002", "2026-12-07T16:35+09:00", 2),
+        ]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            first = root / "KakaoTalk_20261207_163524878.png"
+            copy = root / "KakaoTalk_20261207_163524878 (1).png"
+            second = root / "KakaoTalk_20261207_163542385.png"
+            first.write_bytes(b"photo-a")
+            copy.write_bytes(b"photo-a")
+            second.write_bytes(b"photo-b")
+
+            matches, unresolved = match_image_files(records, [copy, first, second])
+
+        self.assertEqual(unresolved, [])
+        self.assertEqual([(m.image_id, m.path.name) for m in matches],
+                         [("img-000001", first.name), ("img-000002", second.name)])
+
+    def test_resave_copy_with_different_bytes_is_kept(self):
+        records = [
+            record("img-000001", "msg-000001", "2026-12-07T16:35+09:00", 1),
+            record("img-000002", "msg-000002", "2026-12-07T16:35+09:00", 2),
+        ]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            first = root / "KakaoTalk_20261207_163524878.png"
+            other = root / "KakaoTalk_20261207_163524878 (1).png"
+            second = root / "KakaoTalk_20261207_163542385.png"
+            first.write_bytes(b"photo-a")
+            other.write_bytes(b"photo-c")
+            second.write_bytes(b"photo-b")
+
+            matches, unresolved = match_image_files(records, [first, other, second])
+
+        self.assertEqual(matches, [])
+        self.assertEqual(len(unresolved), 3)
+
     def test_splits_minute_by_photo_counts_when_they_add_up(self):
         """'사진 2장' → '사진' 이 같은 분에 오면 장수대로 나눈다(실측 2026-11-27 12:26)."""
         first = record("img-005684", "msg-005684", "2026-11-27T12:26+09:00", 1)
