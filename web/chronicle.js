@@ -943,7 +943,11 @@
                   '<button type="button" class="chronicle-pill chronicle-pill--sm" id="toggleTreePanelBtn">접기</button>' +
                 '</div>' +
                 '<div class="chronicle-panel-body" id="chroniclePanelBody">' +
-                  '<div class="chronicle-ornament-chips" id="chronicleWishChips" aria-label="트리에 걸린 오너먼트 목록"></div>' +
+                  // 이름이 늘어도 상자 안 스크롤이 생기지 않게 두 줄까지만 보이고, 나머지는 '모두 보기'로 펼친다
+                  '<div class="chronicle-chips-wrap" id="chronicleChipsWrap">' +
+                    '<div class="chronicle-ornament-chips" id="chronicleWishChips" aria-label="트리에 걸린 오너먼트 목록"></div>' +
+                    '<button type="button" class="chronicle-chips-more" id="chronicleChipsMore" aria-expanded="false" hidden>모두 보기</button>' +
+                  '</div>' +
                   '<form class="chronicle-wish-form" id="chronicleWishForm">' +
                     '<div class="chronicle-wish-form__who">' +
                       '<span>걸어둘 이름</span>' +
@@ -959,11 +963,15 @@
                         '</button>';
                       }).join("") +
                     '</div>' +
-                    '<div class="chronicle-presets">' +
-                      WISH_PRESETS.map(function (p) {
-                        return '<button type="button" class="chronicle-preset" data-preset="' + esc(p) + '">' + esc(p) + '</button>';
-                      }).join("") +
-                    '</div>' +
+                    // 예시 문구는 접어 두어 패널이 화면 높이를 넘지 않게 한다
+                    '<details class="chronicle-presets-wrap">' +
+                      '<summary>예시 문구에서 고르기</summary>' +
+                      '<div class="chronicle-presets">' +
+                        WISH_PRESETS.map(function (p) {
+                          return '<button type="button" class="chronicle-preset" data-preset="' + esc(p) + '">' + esc(p) + '</button>';
+                        }).join("") +
+                      '</div>' +
+                    '</details>' +
                     '<label class="sr-only" for="chronicleWishInput">2027년 희망의 한마디</label>' +
                     '<textarea id="chronicleWishInput" class="chronicle-textarea" rows="3" maxlength="140" ' +
                       'placeholder="2027년 우리 현장과 동료들에게 바라는 희망을 한 줄 남겨 주세요…"></textarea>' +
@@ -1558,6 +1566,28 @@
       var ornPickerEl = root.querySelector("#chronicleOrnamentPicker");
       var panelBodyEl = root.querySelector("#chroniclePanelBody");
       var togglePanelBtn = root.querySelector("#toggleTreePanelBtn");
+      var chipsWrapEl = root.querySelector("#chronicleChipsWrap");
+      var chipsMoreEl = root.querySelector("#chronicleChipsMore");
+      var chipsExpanded = false;
+      var chipsObserver = null;
+
+      /** 이름 칩이 두 줄을 넘칠 때만 '모두 보기'를 보인다. 펼치면 소원 쓰기 칸은 잠시 숨긴다. */
+      function syncChipsMore() {
+        chipsWrapEl.classList.toggle("is-expanded", chipsExpanded);
+        wishFormEl.hidden = chipsExpanded;
+        var overflow = wishChipsEl.scrollHeight > wishChipsEl.clientHeight + 2;
+        chipsMoreEl.hidden = !(chipsExpanded || overflow);
+        chipsMoreEl.textContent = chipsExpanded ? "접기" : "모두 보기 (" + currentWishes.length + ")";
+        chipsMoreEl.setAttribute("aria-expanded", chipsExpanded ? "true" : "false");
+      }
+      chipsMoreEl.addEventListener("click", function () {
+        chipsExpanded = !chipsExpanded;
+        syncChipsMore();
+      });
+      if (window.ResizeObserver) {
+        chipsObserver = new ResizeObserver(function () { syncChipsMore(); });
+        chipsObserver.observe(wishChipsEl);
+      }
 
       var chosenOrnament = "gold";
 
@@ -1674,7 +1704,13 @@
         if (!currentWishes.length) {
           wishChipsEl.innerHTML = '<p class="chronicle-muted">첫 번째 오너먼트의 주인공이 되어 주세요!</p>';
         } else {
-          wishChipsEl.innerHTML = currentWishes.map(function (w) {
+          // 내 장식과 고른 장식이 접힌 두 줄 안에 보이도록 앞으로 둔다
+          var ordered = currentWishes.slice().sort(function (a, b) {
+            var ra = a.mine ? 0 : (a.id === selectedWishId ? 1 : 2);
+            var rb = b.mine ? 0 : (b.id === selectedWishId ? 1 : 2);
+            return ra - rb;
+          });
+          wishChipsEl.innerHTML = ordered.map(function (w) {
             var o = ornamentOf(w.ornament);
             return '<button type="button" class="chronicle-wish-chip' +
               (w.id === selectedWishId ? " is-active" : "") + (w.mine ? " is-mine" : "") +
@@ -1684,6 +1720,7 @@
             '</button>';
           }).join("");
         }
+        syncChipsMore();
 
         if (selectedWishId) {
           var still = currentWishes.some(function (w) { return w.id === selectedWishId; });
@@ -1901,7 +1938,10 @@
         scene: scene,
         audio: audio,
         unsubWishes: unsubWishes,
-        stopTimers: function () { stopWaveTour(false); stopQuoteAuto(); hideFloatToast(); },
+        stopTimers: function () {
+          stopWaveTour(false); stopQuoteAuto(); hideFloatToast();
+          if (chipsObserver) chipsObserver.disconnect();
+        },
         onKeyDown: onKeyDown,
       };
     }

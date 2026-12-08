@@ -1045,16 +1045,33 @@ body.chronicle-open {
 .chronicle-panel-count { display: block; font-size: 12px; color: var(--chr-gold); }
 .chronicle-panel-body { margin-top: 14px; }
 
-.chronicle-ornament-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 92px;
-  overflow-y: auto;
-  padding-bottom: 12px;
+/* 이름 칩: 안쪽 스크롤 없이 두 줄까지만 보이고, 넘치면 '모두 보기'로 펼친다 */
+.chronicle-chips-wrap {
+  padding-bottom: 10px;
   margin-bottom: 12px;
   border-bottom: 1px solid rgba(255, 240, 220, 0.12);
 }
+.chronicle-ornament-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  max-height: 62px; /* 칩 두 줄(28px × 2 + 틈 6px) */
+  overflow: hidden;
+}
+.chronicle-chips-wrap.is-expanded .chronicle-ornament-chips { max-height: none; }
+.chronicle-chips-more {
+  margin-top: 8px;
+  border: 0;
+  padding: 2px 0;
+  background: none;
+  color: var(--chr-gold);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chronicle-chips-more:hover { text-decoration: underline; }
+.chronicle-chips-more[hidden] { display: none; }
 .chronicle-wish-chip {
   display: inline-flex;
   align-items: center;
@@ -1125,11 +1142,19 @@ body.chronicle-open {
   font-weight: 900;
 }
 
+.chronicle-presets-wrap { margin-bottom: 10px; }
+.chronicle-presets-wrap > summary {
+  width: max-content;
+  font-size: 12px;
+  color: var(--chr-soft);
+  cursor: pointer;
+}
+.chronicle-presets-wrap > summary:hover { color: var(--chr-ink); }
 .chronicle-presets {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-bottom: 10px;
+  margin-top: 8px;
 }
 .chronicle-preset {
   border: 1px solid rgba(255, 240, 220, 0.14);
