@@ -85,6 +85,20 @@
     window.open(url, "_blank", "noopener");
   }
 
+  /** 기념 카드 바탕 그림(1080x1350, 글자 없음). agy 그림 도구로 그린 수채화풍 트리(2026-12-09).
+   *  눌렀을 때 바로 저장되도록 6막을 열 때 미리 받아 둔다 — 아직 못 받았으면 예전처럼 코드로 그린다. */
+  var WISH_CARD_ART_SRC = "art/wishcard-bg.webp";
+  var wishCardArt = null;
+  function preloadWishCardArt() {
+    if (wishCardArt || typeof Image === "undefined") return;
+    wishCardArt = new Image();
+    wishCardArt.decoding = "async";
+    wishCardArt.src = WISH_CARD_ART_SRC;
+  }
+  function wishCardArtReady() {
+    return !!(wishCardArt && wishCardArt.complete && wishCardArt.naturalWidth);
+  }
+
   /** 2027 희망 오너먼트 기념 카드 PNG 다운로드 (1080x1350 카톡 공유용) */
   function downloadWishCardPng(wish, chatRoom) {
     var c = document.createElement("canvas");
@@ -92,6 +106,13 @@
     var ctx = c.getContext("2d");
     if (!ctx) return;
 
+    // 바탕 그림이 있으면 그 트리를 쓰고, 글은 트리 아래로 조금 내린다
+    var art = wishCardArtReady();
+    var dy = art ? 80 : 0;
+    var maxLines = art ? 4 : 5;
+    if (art) {
+      ctx.drawImage(wishCardArt, 0, 0, 1080, 1350);
+    } else {
     // 1) 따뜻한 겨울밤 그라데이션
     var bg = ctx.createLinearGradient(0, 0, 0, 1350);
     bg.addColorStop(0, "#14100d");
@@ -116,6 +137,7 @@
       ctx.fillStyle = s % 5 === 0 ? "rgba(244,199,107,0.65)" : "rgba(255,248,236,0.42)";
       ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
     }
+    }
 
     // 3) 카드 테두리
     ctx.strokeStyle = "rgba(244, 199, 107, 0.34)";
@@ -128,8 +150,8 @@
     ctx.font = '800 24px "Noto Sans KR", sans-serif';
     ctx.fillText("2026 우리의 기록 · 2027 희망의 크리스마스 트리", 540, 132);
 
-    // 5) 미니멀 빛나는 크리스마스 트리 일러스트
-    for (var k = 0; k < 210; k++) {
+    // 5) 미니멀 빛나는 크리스마스 트리 일러스트(바탕 그림이 없을 때만)
+    for (var k = 0; !art && k < 210; k++) {
       var u = k / 210;
       var ang = u * Math.PI * 16;
       var rad = (1 - u) * 195;
@@ -141,17 +163,19 @@
       ctx.fill();
     }
     // 꼭대기 별
-    ctx.fillStyle = "#fff3c4";
-    ctx.font = '900 54px "Noto Sans KR", sans-serif';
-    ctx.fillText("★", 540, 232);
+    if (!art) {
+      ctx.fillStyle = "#fff3c4";
+      ctx.font = '900 54px "Noto Sans KR", sans-serif';
+      ctx.fillText("★", 540, 232);
+    }
 
     // 6) 오너먼트 배지 + 소원 문장 (줄바꿈)
     var o = ornamentOf(wish.ornament);
     ctx.fillStyle = o.color;
-    ctx.beginPath(); ctx.arc(540, 745, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(540, 745 + dy, 28, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#1a120e";
     ctx.font = '900 26px "Noto Sans KR", sans-serif';
-    ctx.fillText(o.symbol, 540, 754);
+    ctx.fillText(o.symbol, 540, 754 + dy);
 
     ctx.fillStyle = "#fff9f0";
     ctx.font = '700 40px "Noto Sans KR", sans-serif';
@@ -168,15 +192,19 @@
       }
     }
     if (cur) lines.push(cur);
-    lines.slice(0, 5).forEach(function (ln, li) {
-      ctx.fillText(ln, 540, 845 + li * 62);
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + "…";
+    }
+    lines.forEach(function (ln, li) {
+      ctx.fillText(ln, 540, 845 + dy + li * 62);
     });
 
     // 7) 작성자 & 하단 서명
-    var nameY = 865 + Math.min(lines.length, 5) * 62 + 34;
+    var nameY = 865 + dy + lines.length * 62 + 34;
     ctx.fillStyle = "#f4c76b";
     ctx.font = '800 32px "Noto Sans KR", sans-serif';
-    ctx.fillText("— " + (wish.nickname || "멤버"), 540, Math.min(nameY, 1175));
+    ctx.fillText("— " + (wish.nickname || "멤버"), 540, Math.min(nameY, art ? 1200 : 1175));
 
     ctx.fillStyle = "rgba(212, 196, 178, 0.72)";
     ctx.font = '500 22px "Noto Sans KR", sans-serif';
@@ -1554,6 +1582,7 @@
       });
 
       // ---------- 6막: 2027 희망의 3D 공유 크리스마스 트리 ----------
+      preloadWishCardArt();
       var wishCountEl = root.querySelector("#chronicleWishCount");
       var wishChipsEl = root.querySelector("#chronicleWishChips");
       var wishSpotlightEl = root.querySelector("#chronicleWishSpotlight");
