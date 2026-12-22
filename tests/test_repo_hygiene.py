@@ -169,7 +169,7 @@ class GhostFileTests(unittest.TestCase):
                          "ingest 는 conversation.md 를 만들지 않는다")
 
     def test_nothing_in_the_pipeline_writes_conversation_md_to_output(self):
-        """스테이징(collect_chat)은 자기 폴더에 쓴다 — output/ 에 쓰는 곳이 없어야 한다."""
+        """만들던 곳(collect_chat)은 2026-12-22 에 지웠다 — 다시 생기지 않아야 한다."""
         for path in sorted((ROOT / "scripts").glob("*.py")):
             src = path.read_text(encoding="utf-8")
             for line in src.splitlines():
