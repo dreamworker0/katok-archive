@@ -123,8 +123,10 @@
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="크게 보기">
     <button class="close" id="lightboxClose" type="button" aria-label="확대 이미지 닫기">×</button>
+    <button class="lb-share" id="lightboxShare" type="button" data-share="" hidden>🔗 링크</button>
     <img id="lightboxImg" alt="" />
   </div>
+  <div class="toast" id="toast" role="status"></div>
 
   <!-- Firebase SDK: Hosting 예약 URL(동일 출처)로 서빙 — 외부 CDN 아님 -->
   <script src="/__/firebase/12.16.0/firebase-app-compat.js"></script>

@@ -802,6 +802,10 @@ def build_data(
         tmeta["start_time"] = msg_index[ids[0]].get("time", "")
         tmeta["end_time"] = msg_index[ids[-1]].get("time", "")
 
+        # 합치면서 사라진 옛 번호(merge_threads). 화면이 옛 공유 링크를 여기로 보낸다.
+        if t.get("was"):
+            tmeta["was"] = t["was"]
+
         # 이 대화가 다른 글에 단 답장에서 시작됐다면 그 뿌리를 싣는다.
         #
         # apply_replies.py 가 topics.json 에 적어 둔 것이다. '옮기지 않고 자리를

@@ -127,6 +127,10 @@ def apply(topics: dict, todo: list[dict]) -> None:
         keep.update(message_ids=mids, start_msg=mids[0], end_msg=mids[-1],
                     title=g["title"], summary=g["summary"], keywords=kws,
                     category=g["category"])
+        # 사라지는 번호로 이미 건넨 링크(/timeline?id=t-…)가 합친 주제로 가게 남긴다.
+        # 앞서 합치며 물려받은 번호도 함께 — 두 번 합쳐져도 끊기지 않는다.
+        keep["was"] = sorted({w for i in g["ids"] for w in by_id[i].get("was") or []}
+                             | set(g["drop"]))
         if origin:
             keep["reply_origin"] = origin
         else:

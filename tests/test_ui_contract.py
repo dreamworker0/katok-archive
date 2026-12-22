@@ -342,6 +342,46 @@ class RoutingContractTests(unittest.TestCase):
         self.assertNotIn("pick", block, "추림(주제 ID 목록)은 주소에 담지 않는다")
 
 
+class ShareLinkContractTests(unittest.TestCase):
+    """주제·사진·첨부파일 하나하나에 건넬 수 있는 링크가 있다. (2026-12-22)"""
+
+    @classmethod
+    def setUpClass(cls):
+        web = ROOT / "web"
+        cls.app, cls.gallery, cls.timeline, cls.html, cls.hosting = (
+            (web / n).read_text(encoding="utf-8") for n in
+            ("app.js", "gallery.js", "timeline.js", "index.html", "index.hosting.html"))
+
+    def test_each_kind_has_a_share_button(self):
+        self.assertIn('data-share="timeline:', self.timeline)
+        self.assertIn('data-share="gallery:', self.gallery)
+        self.assertIn('data-share="files:', self.gallery)
+
+    def test_both_shells_have_the_lightbox_button_and_the_notice(self):
+        for html in (self.html, self.hosting):
+            self.assertIn('id="lightboxShare"', html)
+            self.assertIn('id="toast" role="status"', html)
+
+    def test_address_id_is_read_and_written(self):
+        self.assertIn('k === "id"', self.app)
+        block = self.app[self.app.index("function stateToPath()"):][:400]
+        self.assertIn('"?id=" + encodeURIComponent(state.focus)', block)
+
+    def test_photo_id_is_the_file_name_not_the_position(self):
+        """순서로 적으면 앞 사진이 가려질 때 링크가 다른 사진을 연다."""
+        self.assertIn("photoId(it.full)", self.gallery)
+
+    def test_links_to_merged_threads_follow_the_old_id(self):
+        self.assertIn("(x.was || []).indexOf(id)", self.app)
+        build = (ROOT / "scripts" / "build_site.py").read_text(encoding="utf-8")
+        self.assertIn('tmeta["was"] = t["was"]', build)
+
+    def test_back_button_closes_the_photo_before_reading_the_address(self):
+        block = self.app[self.app.index("function applyHash()"):][:1200]
+        self.assertLess(block.index('state.focus = "";'), block.index("closeLightbox();"))
+        self.assertLess(block.index("closeLightbox();"), block.index("state.view = r.view"))
+
+
 class InlineDisplayContractTests(unittest.TestCase):
     """CSS 기본이 `display: none` 인 요소는 **구체적인 값**으로 보여야 한다.
 

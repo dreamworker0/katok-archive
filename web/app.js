@@ -95,6 +95,8 @@
   var state = { view: "summary", q: "", nick: "", graph: null, session: null,
                 // 요지 화면에서 골라 온 주제(주소의 ?cat=)
                 cat: "",
+                // 공유 링크가 가리키는 것 하나(주소의 ?id=) — 주제·사진·첨부
+                focus: "",
                 mine: null, admin: null, gview: "grid", tsort: "desc", pick: null,
                 // 태그 화면에서 고른 태그(최대 TAG_PICK_MAX 개)
                 tagPick: [],
@@ -170,7 +172,7 @@
     confirmAction: confirmAction, fmtDate: fmtDate, highlightText: highlightText, hostOf: hostOf,
     linkifyHosts: linkifyHosts, renderMarkdown: renderMarkdown, splitLinks: splitLinks,
     bindFiles: bindFiles, bindImages: bindImages, bindKeywordChips: bindKeywordChips,
-    fileIcon: fileIcon, isAdmin: isAdmin, render: render, setView: setView,
+    fileIcon: fileIcon, isAdmin: isAdmin, render: render, setView: setView, landOn: landOn,
     stats: function () { return STATSV; },
     // 검색어가 사용법을 묻는 말이면 타임라인 위에 도움말로 가는 쪽지를 띄운다.
     helpHint: function (q) { return HELP.hintHtml(q); }, openHelp: openHelp,
@@ -211,7 +213,11 @@
   // ---------- 갤러리·자료·라이트박스 → web/gallery.js ----------
   var GALLERY = window.ArchiveGallery({
     data: appData, state: state, el: el, esc: esc, emptyState: emptyState, fmtSize: fmtSize,
-    jumpToTimeline: jumpToTimeline, stats: function () { return STATSV; },
+    jumpToTimeline: jumpToTimeline, landOn: landOn, stats: function () { return STATSV; },
+    // 링크로 열린 사진을 닫으면 주소에서도 뗀다 — 안 그러면 F5 에 다시 열린다.
+    onLightboxClose: function () {
+      if (state.view === "gallery" && state.focus) { state.focus = ""; writeHash(true); }
+    },
   });
   function renderGallery() { return GALLERY.renderGallery(); }
   function renderFiles() { return GALLERY.renderFiles(); }
@@ -478,6 +484,9 @@
    *   /tags?t=clasp,앱스스크립트     태그 두 개를 골라 둔 태그 화면
    *   /timeline?q=파이어베이스        검색 결과
    *   /timeline?nick=김종원           참여자로 좁힌 목록
+   *   /timeline?id=t-170              주제 하나(보고서를 펼친 채로)
+   *   /gallery?id=img-001549-01       사진·동영상 하나(크게 연 채로)
+   *   /files?id=msg-001555            첨부파일 하나
    *
    * 처음에는 `#/tags` 처럼 해시로 했다. 정적 호스팅이라 `/tags` 로 새로고침하면
    * 서버가 그런 파일을 찾다가 404 를 내기 때문이다. 지금은 호스팅 규칙(rewrites)이
@@ -491,6 +500,8 @@
   var routing = false;   // 주소를 우리가 바꿀 때 되읽기를 막는 표식
 
   function stateToPath() {
+    // 하나를 가리키는 링크는 그것만 적는다. 검색어·참여자가 섞이면 목적지가 걸러진다.
+    if (state.focus) return "/" + state.view + "?id=" + encodeURIComponent(state.focus);
     var q = [];
     if (state.view === "tags" && (state.tagPick || []).length) {
       // 태그마다 따로 인코딩한다. 통째로 하면 쉼표가 %2C 로 변해 주소가 읽기
@@ -526,6 +537,7 @@
       var v = eq < 0 ? "" : decodeURIComponent(pair.slice(eq + 1).replace(/\+/g, " "));
       if (k === "q") out.q = v;
       else if (k === "cat") out.cat = v;
+      else if (k === "id") out.id = v;
       else if (k === "nick") out.nick = v;
       else if (k === "t") out.tags = v.split(",").filter(Boolean);
     });
@@ -533,7 +545,7 @@
   }
 
   function parseHash() {
-    var out = { view: "", q: "", nick: "", cat: "", tags: [] };
+    var out = { view: "", q: "", nick: "", cat: "", id: "", tags: [] };
     // 옛 링크: #/tags?t=... — 새 주소로 넘겨준다(아래 applyHash 가 replaceState).
     var hash = (location.hash || "").replace(/^#\/?/, "");
     if (hash) {
@@ -554,8 +566,13 @@
     if (!r || !r.view) return false;
     // 없는 탭(예: 로그인 안 한 사람의 '내 글 관리')으로 보내지 않는다.
     if (!document.querySelector('[data-view="' + r.view + '"]')) return false;
+    // 뒤로 가기로 왔을 때 열려 있던 사진이 새 화면 위에 남지 않게 닫는다. focus 를
+    // 먼저 비워야 닫기가 방금 옮겨 온 주소를 옛 화면 것으로 덮어쓰지 않는다.
+    state.focus = "";
+    closeLightbox();
     state.view = r.view;
-    state.q = r.q; state.nick = r.nick;
+    state.focus = LINKABLE[r.view] ? r.id : "";
+    state.q = state.focus ? "" : r.q; state.nick = state.focus ? "" : r.nick;
     state.cat = r.cat || "";
     state.pick = null;
     state.tagPick = r.tags.slice(0, TAG_PICK_MAX);
@@ -566,7 +583,93 @@
     // 옛 해시 링크로 들어왔으면 새 주소로 바꿔 둔다 — 다음 새로고침·공유부터
     // 깔끔한 주소가 되고, 히스토리에 옛 주소를 남기지 않는다.
     if (r.legacy) writeHash(true);
+    if (state.focus) openLinked(state.focus);
     return true;
+  }
+
+  /* ---------- 하나를 가리키는 링크 ----------
+   *
+   * 단추는 어디에 있든 data-share="화면:ID" 만 달면 된다 — 누르는 일은 아래 shareLink
+   * 한 곳이 맡는다. ID 는 발행본이 바뀌어도 그대로인 것만 쓴다. 사진은 메시지 안의
+   * 순서가 아니라 파일 이름이다(앞 사진이 가려지면 순서는 밀린다).
+   *
+   * 링크는 문을 열어 주지 않는다. 받은 사람도 로그인한 멤버여야 보인다.
+   */
+  var LINKABLE = { timeline: "이야기", gallery: "사진", files: "첨부파일" };
+
+  /** 주소의 ID 가 가리키는 것을 연다. 못 찾으면 화면 위에 까닭을 적는다. */
+  function openLinked(id) {
+    var ok = false;
+    if (state.view === "timeline") {
+      // 같은 날 주제가 밤에 합쳐지면 뒤 번호는 사라진다(merge_threads.py). 남은 주제가
+      // 옛 번호를 was 에 들고 있어, 낮에 건넨 링크도 합친 주제로 간다.
+      var t = THREAD_BY_ID[id] || THREADS.filter(function (x) {
+        return (x.was || []).indexOf(id) !== -1; })[0];
+      if (t) {
+        if (t.id !== id) { state.focus = t.id; writeHash(true); }
+        TIMELINE.focusCard("t-" + t.id, { open: true, link: true });
+        ok = true;
+      }
+    } else if (state.view === "gallery") ok = GALLERY.openPhoto(id);
+    else if (state.view === "files") ok = GALLERY.showFile(id);
+    if (ok) return;
+    var what = LINKABLE[state.view];
+    state.focus = ""; writeHash(true);
+    el.view.insertAdjacentHTML("afterbegin", '<div class="pick-bar" role="status"><span>🔗 링크가 가리키는 ' +
+      esc(what) + (what === "이야기" ? "를" : "을") +
+      " 찾지 못했어요. 올린 분이 내렸거나 발행에서 빠졌을 수 있어요.</span></div>");
+  }
+
+  /** 링크로 온 자리에 앉힌다. 처음 뜨는 화면은 글꼴·카드 높이가 뒤늦게 정해져 한 번만
+   *  굴리면 엉뚱한 데 선다. 잠시 되풀이해 맞추고, 사람이 손을 대면 바로 그만둔다. */
+  function landOn(node, block) {
+    var left = 12, hands = ["wheel", "touchstart", "pointerdown", "keydown"];
+    var stop = function () {
+      clearInterval(timer);
+      hands.forEach(function (h) { window.removeEventListener(h, stop, true); });
+    };
+    var put = function () {
+      if (!node.isConnected || left-- <= 0) { stop(); return; }
+      node.scrollIntoView({ block: block });
+    };
+    var timer = setInterval(put, 200);
+    hands.forEach(function (h) { window.addEventListener(h, stop, true); });
+    put();
+  }
+
+  function linkFor(view, id) {
+    // file:// 로 연 미리보기에는 서버가 없어 해시 주소를 쓴다(parseHash 의 옛 링크 길).
+    var base = location.protocol === "file:" ? location.href.split(/[?#]/)[0] + "#" : location.origin;
+    return base + "/" + view + "?id=" + encodeURIComponent(id);
+  }
+
+  var toastTimer = null;
+  function toast(text) {
+    var box = document.getElementById("toast");
+    if (!box) return;
+    box.textContent = text;
+    box.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.classList.remove("on"); box.textContent = ""; }, 3200);
+  }
+
+  function copyLink(url) {
+    var byHand = function () { window.prompt("아래 링크를 복사해 주세요.", url); };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { byHand(); return; }
+    navigator.clipboard.writeText(url).then(function () {
+      toast("링크를 복사했어요. 로그인한 멤버만 열 수 있어요.");
+    }, byHand);
+  }
+
+  /** 휴대폰은 보내기 창(카톡 등)을 띄우고, PC 는 바로 복사한다. */
+  function shareLink(button) {
+    var ref = button.getAttribute("data-share") || "", cut = ref.indexOf(":");
+    if (cut < 1) return;
+    var url = linkFor(ref.slice(0, cut), ref.slice(cut + 1));
+    var touch = window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    if (!touch || !navigator.share) { copyLink(url); return; }
+    navigator.share({ title: button.getAttribute("data-share-title") || "우리의 기록", url: url })
+      .catch(function (e) { if (!e || e.name !== "AbortError") copyLink(url); });
   }
 
   function setView(v) {
@@ -577,6 +680,7 @@
     // 리스너가 살아 있고, 관리 화면에 다시 들어올 때마다 하나씩 더 붙는다.
     if (v !== "admin") ADMIN.unwatchRefresh();
     if (v !== "summary") state.cat = "";
+    state.focus = "";
     state.view = v;
     setNavigationState(v);
     setMobileMore(false);
@@ -719,7 +823,7 @@
     el.search.addEventListener("input", function () {
       clearTimeout(timer);
       timer = setTimeout(function () {
-        state.q = el.search.value.trim();
+        state.q = el.search.value.trim(); state.focus = "";
         // 결과물로 추려 둔 상태에서 검색하면 결과가 없어 당황한다. 검색은
         // 전체에서 하는 게 자연스러우므로 추림을 푼다.
         if (state.q) state.pick = null;
@@ -733,10 +837,15 @@
       }, 180);
     });
     el.filter.addEventListener("change", function () {
-      state.nick = el.filter.value;
+      state.nick = el.filter.value; state.focus = "";
       if (state.nick) state.pick = null;
       if (state.view === "graph") setView("timeline");
       else { writeHash(); render(); }
+    });
+    // 라이트박스는 el.app 밖에 있어 문서에서 듣는다.
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-share]");
+      if (b) shareLink(b);
     });
     el.lightbox.addEventListener("click", function (e) {
       if (e.target === el.lightbox || e.target === el.lightboxClose) closeLightbox();

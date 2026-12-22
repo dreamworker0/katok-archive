@@ -49,6 +49,16 @@ class MergeThreadsTest(unittest.TestCase):
         self.assertEqual(keep["title"], "합친 제목")
         self.assertEqual(keep["keywords"], ["A", "B", "C"])
 
+    def test_old_ids_stay_on_the_kept_thread_for_shared_links(self):
+        """/timeline?id=t-012 로 건넨 링크가 합친 뒤에도 열려야 한다 — 두 번 합쳐져도."""
+        topics = _topics()
+        todo, _ = mt.plan(topics, [_g(["t-012", "t-013"])])
+        mt.apply(topics, todo)
+        self.assertEqual(topics["threads"][-1]["was"], ["t-013"])
+        todo, _ = mt.plan(topics, [_g(["t-010", "t-012"])])
+        mt.apply(topics, todo)
+        self.assertEqual(topics["threads"][0]["was"], ["t-012", "t-013"])
+
     def test_category_follows_the_bigger_part(self):
         todo, _ = mt.plan(_topics(), [_g(["t-010", "t-012"])])
         self.assertEqual(todo[0]["category"], "infra")      # 3건 > 2건

@@ -33,6 +33,17 @@
 
     function mediaKey(m) { return (m.date || "") + " " + (m.time || ""); }
 
+    /** 사진 한 장의 링크 ID — 원본 파일 이름(확장자 뺀 것). 'img-001549-01' */
+    function photoId(path) {
+      return String(path || "").split("/").pop().replace(/\.[^.]*$/, "");
+    }
+
+    /** 갤러리에 실제로 있는 사진인가 — 없는 것에 링크 단추를 달지 않는다. */
+    function inGallery(path) {
+      return ctx.data().MEDIA.some(function (m) {
+        return ((m.kind === "video" ? m.videos : m.images) || []).indexOf(path) !== -1; });
+    }
+
     // ---------- 갤러리 ----------
     function renderGallery() {
       var items = [];
@@ -77,11 +88,15 @@
         var alt = (it.video ? "동영상" : "사진") + " — " + it.nick + " · " + it.date +
           (it.time ? " " + it.time : "");
         html.push('<figure' + (it.video ? ' class="is-video"' : "") +
-          ' data-jump="t-' + esc(it.tid || "") + '"><img data-img="' + esc(it.src) +
+          ' data-pid="' + esc(photoId(it.full)) +
+          '" data-jump="t-' + esc(it.tid || "") + '"><img data-img="' + esc(it.src) +
           '" data-full="' + esc(it.full || it.src) + '"' +
           (it.video ? ' data-video="1"' : "") +
           ' alt="' + esc(alt) + '" />' + (it.video ? '<span class="play">▶</span>' : "") +
-          '<figcaption>' + esc(it.date) + " · " + esc(it.nick) + "</figcaption></figure>");
+          '<figcaption>' + esc(it.date) + " · " + esc(it.nick) + "</figcaption>" +
+          '<button class="gal-share" type="button" data-share="gallery:' + esc(photoId(it.full)) +
+          '" data-share-title="' + esc(alt) + '" title="이 사진 링크" aria-label="' +
+          esc("링크 공유 — " + alt) + '">🔗</button></figure>');
       });
       html.push("</div>");
       el.view.innerHTML = html.join("");
@@ -185,7 +200,7 @@
 
     function fileCard(m) {
       var name = m.file ? m.file.name : (m.name || "");
-      return '<div class="file-card' + (m.file ? "" : " no-src") + '">' +
+      return '<div class="file-card' + (m.file ? "" : " no-src") + '" data-fid="' + esc(m.id) + '">' +
         '<span class="fc-icon">' + fileIcon(name) + "</span>" +
         '<div class="fc-body">' +
         '<div class="fc-name" title="' + esc(name) + '">' + esc(name) + "</div>" +
@@ -199,6 +214,8 @@
             ? '<span class="fc-gone" title="카톡이 파일을 14일만 보관해 서랍에서 사라졌습니다">만료됨</span>'
             : '<span class="fc-none" title="아직 받지 못했습니다 — 밤마다 다시 받아 옵니다">수집 대기</span>') +
         '<button class="btn ghost fc-jump" data-jump="t-' + esc(m.thread_id || "") + '">주제</button>' +
+        '<button class="btn ghost" type="button" data-share="files:' + esc(m.id) +
+        '" data-share-title="' + esc(name) + '" aria-label="' + esc("링크 공유 — " + name) + '">링크</button>' +
         "</div></div>";
     }
 
@@ -262,6 +279,13 @@
       var path = img.getAttribute("data-img");
       // 크게 띄운 사진도 무엇인지 말한다 — 누른 칸의 대체 텍스트를 그대로 쓴다.
       el.lightboxImg.alt = img.alt || "";
+      var share = document.getElementById("lightboxShare");
+      if (share) {
+        var linkable = inGallery(full || path);
+        share.hidden = !linkable;
+        share.setAttribute("data-share", linkable ? "gallery:" + photoId(full || path) : "");
+        share.setAttribute("data-share-title", img.alt || "");
+      }
 
       // 동영상은 여기서 비로소 원본을 받는다. 갤러리에서는 포스터만 걸려 있었다.
       if (img.getAttribute("data-video") && full && window.ArchiveImages) {
@@ -320,8 +344,34 @@
       if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
       // 걸려 있던 것을 다 뗀 뒤에 놓아준다 — 먼저 놓으면 화면이 깨진 그림을 한 번 그린다
       if (window.ArchiveImages) releaseLightboxUrl();
+      if (wasOpen && ctx.onLightboxClose) ctx.onLightboxClose();
     }
 
-    return { renderGallery: renderGallery, renderFiles: renderFiles, fileIcon: fileIcon, bindFiles: bindFiles, bindImages: bindImages, openLightbox: openLightbox, closeLightbox: closeLightbox };
+    function byAttr(selector, attr, value) {
+      return Array.prototype.filter.call(el.view.querySelectorAll(selector), function (n) {
+        return n.getAttribute(attr) === value; })[0] || null;
+    }
+
+    /** 공유 링크로 온 사진을 크게 연다. 없으면 false. */
+    function openPhoto(id) {
+      var fig = byAttr("figure[data-pid]", "data-pid", id);
+      if (!fig) return false;
+      ctx.landOn(fig, "center");
+      openLightbox(fig.querySelector("img"));
+      return true;
+    }
+
+    /** 공유 링크로 온 첨부를 보여 준다. 받기는 사람이 누른다. 없으면 false. */
+    function showFile(id) {
+      var card = byAttr(".file-card[data-fid]", "data-fid", id);
+      if (!card) return false;
+      var fold = card.closest("details");
+      if (fold) fold.open = true;       // 만료된 파일은 접힌 칸 안에 있다
+      ctx.landOn(card, "center");
+      card.classList.add("linked");
+      return true;
+    }
+
+    return { openPhoto: openPhoto, showFile: showFile, renderGallery: renderGallery, renderFiles: renderFiles, fileIcon: fileIcon, bindFiles: bindFiles, bindImages: bindImages, openLightbox: openLightbox, closeLightbox: closeLightbox };
   };
 })();

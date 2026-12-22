@@ -696,7 +696,10 @@
         '<span class="cat" style="--c:' + col + '">#' +
         esc(ctx.data().CAT_LABEL[t.category] || t.category) + "</span>" +
         '<span class="tc-meta">' + esc(range) + " · 대화 " + (t.count || 0) + "건" +
-        (t.media_count ? " · 사진·첨부 " + t.media_count : "") + "</span></div>" +
+        (t.media_count ? " · 사진·첨부 " + t.media_count : "") + "</span>" +
+        '<button class="tc-share" type="button" data-share="timeline:' + esc(t.id) +
+        '" data-share-title="' + esc(t.title) + '" aria-label="' + esc("링크 공유 — " + t.title) +
+        '">🔗 링크</button></div>' +
         '<h3 class="tc-title">' + hl(esc(t.title)) + "</h3>" +
         '<p class="tc-summary">' + hl(esc(t.summary || "")) + "</p>" +
         originLine(t) +
@@ -811,6 +814,14 @@
       state.q = ""; state.nick = ""; state.pick = null;
       el.search.value = ""; el.filter.value = "";
       setView("timeline");
+      focusCard(anchor, opts);
+    }
+
+    /** 지금 그려진 타임라인에서 카드 하나로 간다.
+     *  opts.link — 공유 링크로 왔다. 보고서를 펼친 카드는 화면보다 길어 가운데로 맞추면
+     *  제목이 위로 사라지므로 머리를 위에 맞추고, 부드럽게 굴리지 않고 바로 간다. */
+    function focusCard(anchor, opts) {
+      var link = !!(opts && opts.link);
       requestAnimationFrame(function () {
         var t = ensureCard(anchor);
         if (!t) return;
@@ -822,6 +833,9 @@
           var rep = t.querySelector(".tc-toggle");
           if (rep && rep.getAttribute("aria-expanded") !== "true") rep.click();
         }
+        t.style.background = "var(--accent-soft)"; t.style.borderRadius = "10px";
+        setTimeout(function () { t.style.background = ""; }, 2600);
+        if (link) { ctx.landOn(t, "start"); return; }
         t.scrollIntoView({ behavior: "smooth", block: "center" });
         /* 화면 밖 카드의 높이는 어림값이다(styles.css 의 content-visibility). 부드럽게
          * 굴러가는 동안 실제 높이가 드러나 목적지가 밀리므로, 멈춘 뒤 한 번 더 맞춘다.
@@ -836,13 +850,11 @@
           var r = t.getBoundingClientRect();
           if (r.top < 0 || r.bottom > window.innerHeight) t.scrollIntoView({ block: "center" });
         }, 180);
-        t.style.background = "var(--accent-soft)"; t.style.borderRadius = "10px";
-        setTimeout(function () { t.style.background = ""; }, 2600);
       });
     }
 
     /** 사진·첨부 정렬 키. 같은 날 여러 건이라 시각까지 봐야 순서가 맞는다. */
 
-    return { renderTimeline: renderTimeline, pickThreads: pickThreads, jumpToTimeline: jumpToTimeline, attachAiReports: attachAiReports, threadMatches: threadMatches, fillAnswerAnchors: fillAnswerAnchors };
+    return { renderTimeline: renderTimeline, pickThreads: pickThreads, jumpToTimeline: jumpToTimeline, focusCard: focusCard, attachAiReports: attachAiReports, threadMatches: threadMatches, fillAnswerAnchors: fillAnswerAnchors };
   };
 })();
