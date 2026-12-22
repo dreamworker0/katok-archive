@@ -9,6 +9,13 @@
       "port": 8899
     },
     {
+      "_note": "site-preview 와 같은 것을 다른 포트로. 다른 세션이 8899 를 쓰고 있을 때 쓴다.",
+      "name": "site-preview-alt",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "scripts.serve_hosting", "8913", "site"],
+      "port": 8913
+    },
+    {
       "name": "hosting-preview",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "scripts.serve_hosting", "8900"],
@@ -20,6 +27,13 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8907", "--directory", "output"],
       "port": 8907
+    },
+    {
+      "_note": "소개 영상(promo/) 미리보기. promo 폴더만 서빙하고 127.0.0.1 에만 묶는다.",
+      "name": "promo-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8911", "--bind", "127.0.0.1", "--directory", "promo"],
+      "port": 8911
     }
   ]
 }

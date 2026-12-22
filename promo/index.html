@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>우리의 기록 소개 영상</title>
+<style>
+:root {
+  --bg: #FBF6EE; --surface: #FFFDF8; --surface-2: #F4EEE5;
+  --ink: #3C332C; --ink-soft: #706257; --ink-faint: #99887A;
+  --line: #E7DDD1; --line-strong: #D6C8BA;
+  --accent: #CA7154; --accent-soft: #F4DDCF;
+  --sage: #879D78; --sage-soft: #E3E9DA; --sand: #F3E2B8;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1d1a17; overflow: hidden; }
+#stage {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+  background: var(--bg); color: var(--ink); transform-origin: 0 0;
+  font-family: "Noto Sans KR", sans-serif; letter-spacing: -0.02em;
+  -webkit-font-smoothing: antialiased;
+}
+.scene { position: absolute; inset: 0; display: none; }
+.abs { position: absolute; }
+
+/* 종이 결 — 고정 노이즈 한 장 */
+.grain {
+  position: absolute; inset: 0; pointer-events: none; z-index: 90; opacity: .35; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .3  0 0 0 .22 0'/></filter><rect width='400' height='400' filter='url(%23n)'/></svg>");
+}
+.fade { position: absolute; inset: 0; background: var(--bg); z-index: 95; opacity: 0; pointer-events: none; }
+
+/* ---------- 키네틱 글자 ---------- */
+.kin { font-weight: 800; letter-spacing: -0.035em; line-height: 1.22; white-space: nowrap; }
+.kin .c { display: none; }
+.kin .c.on { display: inline; }
+.kin .bl, .kin .br {
+  display: none; width: .32em; height: .78em; border: 0 solid var(--accent); transform-origin: 50% 50%;
+}
+.kin .bl.on, .kin .br.on { display: inline-block; }
+.kin .bl { border-left-width: .11em; border-top-width: .11em; margin: 0 .1em 0 .04em; vertical-align: .02em; }
+.kin .br { border-right-width: .11em; border-bottom-width: .11em; margin: 0 .04em 0 .1em; vertical-align: -.16em; }
+.kin .w.hl { color: var(--accent); }
+.center-line { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+
+/* ---------- 말풍선 / 종잇조각 ---------- */
+.col { position: absolute; top: 0; width: 470px; }
+.bub {
+  position: absolute; max-width: 470px; padding: 20px 28px; border-radius: 26px;
+  font-size: 30px; font-weight: 500; line-height: 1.35; color: var(--ink);
+  background: var(--surface); box-shadow: 0 2px 0 rgba(60,51,44,.04);
+}
+.bub.photo { width: 300px; height: 210px; padding: 0; overflow: hidden; }
+.bub.photo svg { width: 100%; height: 100%; display: block; }
+.bub.file { display: flex; align-items: center; gap: 16px; }
+.bub.file i { width: 46px; height: 56px; border-radius: 8px; background: var(--sage); display: block; flex: none; }
+.dim-veil {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 45% at 50% 50%, rgba(251,246,238,.97) 30%, rgba(251,246,238,.75) 65%, rgba(251,246,238,.2) 100%);
+}
+
+/* ---------- 앱 화면 흉내 ---------- */
+.card {
+  position: absolute; background: var(--surface); border-radius: 36px;
+  box-shadow: 0 30px 80px rgba(62,49,38,.14), 0 4px 14px rgba(62,49,38,.06);
+  border: 1px solid var(--line); overflow: hidden;
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 12px; padding: 12px 24px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--surface); font-size: 28px; font-weight: 600; color: var(--ink);
+  white-space: nowrap;
+}
+.chip .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.chip .n { color: var(--ink-faint); font-weight: 500; }
+.tag { display: inline-block; padding: 6px 16px; border-radius: 10px; border: 1.5px solid var(--line);
+  font-size: 21px; color: var(--ink-soft); margin: 0 8px 8px 0; }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: 14px;
+  font-size: 24px; font-weight: 700; border: 1.5px solid var(--line-strong); color: var(--ink); background: var(--surface); }
+.btn.primary { background: var(--accent-soft); border-color: #E8BFA8; color: var(--accent); }
+.badge { display: inline-block; padding: 6px 16px; border-radius: 999px; background: var(--sage); color: #fff;
+  font-size: 21px; font-weight: 700; }
+.eyebrow { font-size: 24px; font-weight: 700; color: var(--accent); letter-spacing: .14em; }
+.cat-head { font-size: 24px; font-weight: 700; color: var(--accent); }
+.meta { font-size: 21px; color: var(--ink-faint); }
+.t-title { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; }
+.t-sum { font-size: 26px; color: var(--ink-soft); line-height: 1.5; }
+.rep h4 { margin: 0 0 14px; font-size: 28px; font-weight: 800; }
+.rep li { font-size: 24px; color: var(--ink-soft); line-height: 1.55; margin-bottom: 8px; }
+.rep ul { margin: 0 0 26px; padding-left: 30px; }
+
+#cursor { position: absolute; left: 0; top: 0; width: 46px; height: 46px; z-index: 80; display: none; }
+#ripple { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+  border: 4px solid var(--accent); z-index: 79; display: none; }
+
+#hud { position: fixed; right: 12px; bottom: 10px; color: #cbb; font: 13px/1.4 monospace; z-index: 999; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grain"></div>
+  <div class="fade" id="fade"></div>
+
+  <!-- 1–2. 흘러가는 대화 → 종잇조각 -->
+  <section class="scene" id="s-hook">
+    <div id="bubbles" class="abs" style="inset:0"></div>
+    <div class="dim-veil" id="veil"></div>
+    <div class="center-line" style="top:380px"><div class="kin" id="k-hook1" style="font-size:108px"></div></div>
+    <div class="center-line" style="top:530px"><div class="kin" id="k-hook2" style="font-size:108px"></div></div>
+    <div class="center-line" style="top:380px"><div class="kin" id="k-flow1" style="font-size:118px"></div></div>
+    <div class="center-line" style="top:540px"><div class="kin" id="k-flow2" style="font-size:118px"></div></div>
+  </section>
+
+  <!-- 3. 로고 + 앱 첫 화면 -->
+  <section class="scene" id="s-logo">
+    <div class="card" id="logo-card" style="left:120px;top:110px;width:1680px;height:860px">
+      <div class="abs" id="logo-img" style="right:0;top:0;width:860px;height:860px;overflow:hidden">
+        <div id="logo-img-in" style="position:absolute;inset:0;transform-origin:70% 50%;
+          background:url('assets/archive-hero.webp') center/cover no-repeat"></div></div>
+      <div class="abs" style="right:560px;top:0;width:340px;height:860px;
+        background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 22%,rgba(255,253,248,0) 100%)"></div>
+      <div class="abs" style="left:110px;top:150px">
+        <div style="display:flex;align-items:center;gap:26px">
+          <svg id="logo-icon" width="104" height="104" viewBox="0 0 64 64">
+            <rect width="64" height="64" rx="14" fill="#A96A4C"/>
+            <rect x="18" y="14" width="28" height="36" rx="3" fill="#FFFDF8"/>
+            <rect class="ln" x="23" y="21" width="18" height="3" rx="1.5" fill="#A96A4C"/>
+            <rect class="ln" x="23" y="28" width="18" height="3" rx="1.5" fill="#A96A4C"/>
+            <rect class="ln" x="23" y="35" width="12" height="3" rx="1.5" fill="#A96A4C"/>
+          </svg>
+          <div id="logo-word" style="font-size:76px;font-weight:800;color:var(--accent);letter-spacing:-.04em">우리의 기록</div>
+        </div>
+        <div class="eyebrow" id="logo-eyebrow" style="margin:64px 0 26px">사회복지 바이브코딩 아카이브</div>
+        <div class="kin" id="k-logo1" style="font-size:92px;color:var(--ink)"></div>
+        <div class="kin" id="k-logo2" style="font-size:92px;color:var(--ink)"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 주제별로 분류 -->
+  <section class="scene" id="s-sort">
+    <div class="abs" style="left:160px;top:120px"><div class="kin" id="k-sort" style="font-size:96px"></div></div>
+    <div class="abs" id="sort-groups" style="left:160px;top:330px;width:1640px"></div>
+    <div class="abs" id="sort-scraps" style="inset:0"></div>
+  </section>
+
+  <!-- 5. 기능 시연 (네 장면) -->
+  <section class="scene" id="s-features">
+    <div class="abs" id="feat-caps" style="left:150px;top:0;width:700px;height:1080px"></div>
+    <div class="card" id="feat-card" style="left:860px;top:100px;width:940px;height:880px">
+      <div class="abs page" id="pg-a" style="inset:0;padding:60px 60px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="cat-head">#한글(HWP) 문서 자동화</span><span class="meta">2026-09-18 · 대화 14건</span>
+        </div>
+        <div class="t-title" style="margin:18px 0 12px">한글 공문 자동 작성 매크로 공유</div>
+        <div class="t-sum">서식 파일을 불러와 날짜·수신처를 자동으로 채우는 매크로를 나누고, 설치 순서를 정리했어요.</div>
+        <div style="margin:22px 0 6px"><span class="tag"># 한글</span><span class="tag"># 매크로</span><span class="tag"># 공문</span><span class="tag"># 업무자동화</span></div>
+        <div style="display:flex;gap:16px;align-items:center;margin-top:12px">
+          <span class="btn primary" id="a-btn">▤ 보고서 읽기</span><span class="btn">✎ AI 보고서</span><span class="meta" style="font-weight:700">⬇ .md</span>
+        </div>
+        <div id="a-rep-wrap" style="overflow:hidden;height:0;margin-top:26px">
+          <div class="rep" id="a-rep" style="border-top:1.5px solid var(--line);padding-top:30px">
+            <h4>무엇을 만들었나</h4>
+            <ul><li>서식 파일의 날짜·수신처·제목 칸을 찾아 자동으로 채웁니다</li>
+                <li>엑셀 명단을 읽어 수신처별 공문을 한 번에 만듭니다</li></ul>
+            <h4>써 본 이야기</h4>
+            <ul><li>설치는 5분, 보안 경고가 뜨면 '허용'을 눌러야 해요</li>
+                <li>다음엔 결재 양식에도 적용해 보기로 했어요</li></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="abs page" id="pg-b" style="inset:0;padding:60px 60px">
+        <div style="display:flex;gap:16px;align-items:center"><span class="badge">AI 검증</span>
+          <span class="meta">원 출처를 열어 본 것만 단정합니다</span></div>
+        <div style="margin-top:24px;padding:18px 24px;border-left:5px solid #E8BFA8;background:#FBF1EA;border-radius:6px;
+          font-size:21px;color:var(--ink-soft);line-height:1.5">사람이 쓴 보고서 옆에 붙는 기계의 주석이에요. 실제로 쓰기 전에는 공식 안내를 한 번 더 확인하세요.</div>
+        <div class="t-title" style="margin:22px 0 30px">제미나이 무료 요금제, 정말 무제한일까</div>
+        <div id="b-links"></div>
+        <div id="b-find" style="margin-top:34px;padding:28px 32px;border-radius:20px;background:var(--surface-2);
+          border-left:8px solid var(--sage);font-size:28px;line-height:1.6;color:var(--ink)">
+          대화에서는 '무제한'이라고 했지만, 공식 안내에는
+          <span id="b-hl" style="position:relative;font-weight:800;white-space:nowrap"><span id="b-hlbg" class="abs"
+            style="left:-4px;right:-4px;top:8%;bottom:4%;background:var(--sand);border-radius:6px;z-index:0;transform-origin:0 50%"></span><span style="position:relative">분당 요청 수 제한</span></span>이
+          적혀 있어요.
+        </div>
+      </div>
+
+      <div class="abs page" id="pg-c" style="inset:0">
+        <svg id="graph" width="940" height="880" viewBox="0 0 940 880" style="position:absolute;left:0;top:0"></svg>
+        <div class="abs" id="c-tip" style="padding:20px 26px;border-radius:18px;background:var(--surface);border:1.5px solid var(--line);
+          box-shadow:0 14px 34px rgba(62,49,38,.14);font-size:24px;line-height:1.5;white-space:nowrap">
+          <b style="font-size:28px">출석부 앱</b><br><span style="color:var(--ink-soft)">만든 사람 1명 · 이어진 주제 3개</span>
+        </div>
+      </div>
+
+      <div class="abs page" id="pg-d" style="inset:0;padding:56px 56px">
+        <div style="display:flex;align-items:center;gap:16px;padding:22px 28px;border-radius:20px;border:1.5px solid var(--line-strong);
+          font-size:30px;background:var(--surface)">
+          <span style="color:var(--ink-faint)">⌕</span><span id="d-q" class="kin" style="font-weight:600;letter-spacing:-.02em"></span>
+          <span id="d-ph" style="color:var(--ink-faint)">대화·사람·주제 검색</span>
+          <span id="d-caret" style="width:3px;height:36px;background:var(--accent);display:inline-block"></span>
+        </div>
+        <div class="meta" id="d-l1" style="margin:34px 0 16px;font-weight:700">사진 6장</div>
+        <div id="d-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px"></div>
+        <div class="meta" id="d-l2" style="margin:30px 0 16px;font-weight:700">첨부파일 3개</div>
+        <div id="d-files" style="display:flex;flex-direction:column;gap:12px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 원문은 올리지 않는다 -->
+  <section class="scene" id="s-raw">
+    <div class="center-line" style="top:120px"><div class="kin" id="k-raw" style="font-size:92px"></div></div>
+    <div class="abs" id="raw-bub" style="left:460px;top:400px;width:1000px;padding:40px 50px;border-radius:40px;
+      background:var(--surface);font-size:36px;line-height:1.6;font-weight:500;box-shadow:0 18px 50px rgba(62,49,38,.10)">
+      <div class="rl">어제 회의 끝나고 말씀드린 건데요, 저희 기관은</div>
+      <div class="rl">아직 내부 승인이 안 나서 개인정보가 들어간</div>
+      <div class="rl">기록은 AI에 못 넣고 있어요. 다들 어떻게 하세요?</div>
+    </div>
+    <div class="card" id="raw-card" style="left:510px;top:420px;width:900px;padding:44px 52px;border-radius:30px">
+      <div style="display:flex;justify-content:space-between"><span class="cat-head" style="color:#ef4444">#AI 정책·윤리·보안</span><span class="meta">대화 9건</span></div>
+      <div class="t-title" style="margin:16px 0 10px;font-size:42px">기관 승인 전에는 개인정보를 AI에 넣지 않기</div>
+      <div class="t-sum">승인 절차와 비식별 처리 방법을 서로 나눴어요.</div>
+    </div>
+    <div class="center-line" id="raw-sub" style="top:850px;font-size:40px;color:var(--ink-soft);font-weight:500">
+      멤버가 보는 건 대화 원문이 아니라 주제별 요약과 결과물이에요</div>
+  </section>
+
+  <!-- 7. 내 글은 내가 -->
+  <section class="scene" id="s-mine">
+    <div class="abs" style="left:150px;top:390px">
+      <div class="kin" id="k-mine1" style="font-size:96px"></div>
+      <div class="kin" id="k-mine2" style="font-size:96px"></div>
+    </div>
+    <div class="card" id="mine-card" style="left:960px;top:150px;width:840px;height:780px;padding:54px 56px">
+      <div class="t-title">내 글 관리</div>
+      <div class="meta" style="margin:10px 0 30px">내가 쓴 글만 원문으로 보여요</div>
+      <div id="mine-list"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="btn primary" id="mine-btn">삭제 요청하기</span></div>
+      <div class="abs" id="mine-toast" style="left:56px;right:56px;bottom:48px;padding:22px 28px;border-radius:18px;background:var(--ink);
+        color:var(--surface);font-size:25px;font-weight:600">✓ 요청했어요 · 오늘 밤 11시 40분에 반영돼요</div>
+    </div>
+  </section>
+
+  <!-- 8. 몽타주 -->
+  <section class="scene" id="s-montage">
+    <div class="abs" id="wall" style="left:-400px;top:-300px;width:2720px;height:1680px;transform:rotate(-8deg)"></div>
+    <div class="abs" id="mont-panel" style="left:560px;top:330px;width:800px;height:420px;border-radius:40px;
+      background:rgba(251,246,238,.94);box-shadow:0 30px 90px rgba(62,49,38,.22);text-align:center;padding-top:70px">
+      <div style="font-size:132px;font-weight:800;letter-spacing:-.04em;line-height:1.1"><span id="mont-n">0</span><span style="font-size:72px">개의 기록</span></div>
+      <div style="font-size:56px;font-weight:700;color:var(--accent);margin-top:20px"><span id="mont-p">0</span>명의 이야기</div>
+    </div>
+  </section>
+
+  <!-- 9. 한 문장 -->
+  <section class="scene" id="s-quote">
+    <div class="center-line" style="top:300px"><div id="q1" style="font-size:96px;font-weight:800;letter-spacing:-.035em">방의 가치는</div></div>
+    <div class="center-line" style="top:430px"><div id="q2" style="font-size:96px;font-weight:800;letter-spacing:-.035em">오간 말이 아니라</div></div>
+    <div class="center-line" style="top:580px"><div class="kin" id="k-q3" style="font-size:104px"></div></div>
+  </section>
+
+  <!-- 10. 마무리 -->
+  <section class="scene" id="s-outro">
+    <div class="center-line" style="top:250px" id="o-brand">
+      <div style="display:flex;align-items:center;gap:30px">
+        <svg width="128" height="128" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#A96A4C"/>
+          <rect x="18" y="14" width="28" height="36" rx="3" fill="#FFFDF8"/><rect x="23" y="21" width="18" height="3" rx="1.5" fill="#A96A4C"/>
+          <rect x="23" y="28" width="18" height="3" rx="1.5" fill="#A96A4C"/><rect x="23" y="35" width="12" height="3" rx="1.5" fill="#A96A4C"/></svg>
+        <div style="font-size:112px;font-weight:800;color:var(--accent);letter-spacing:-.04em">우리의 기록</div>
+      </div>
+    </div>
+    <div class="center-line" style="top:450px" id="o-url">
+      <div style="padding:20px 52px;border-radius:999px;background:var(--accent);color:var(--surface);font-size:52px;font-weight:700;letter-spacing:-.01em">sw-ai-archive.web.app</div>
+    </div>
+    <div class="center-line" style="top:660px" id="o-steps"></div>
+  </section>
+
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2 L4 19 L8.6 14.8 L11.6 21.6 L14.6 20.3 L11.7 13.7 L18 13.4 Z"
+    fill="#3C332C" stroke="#FFFDF8" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  <div id="ripple"></div>
+</div>
+<div id="hud"></div>
+<script src="timeline.js"></script>
+<script src="scenes.js"></script>
+</body>
+</html>
