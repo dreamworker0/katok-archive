@@ -292,7 +292,14 @@ $SAVE_BTN   = @{ X = 1842; Y = 1060 }
 $CLEAR_BTN  = @{ X = 413;  Y = 1061 }
 
 # 머리글(지금 보고 있는 방 이름)과 왼쪽 방 목록. 창 기준 좌표(실측 2026-08-31).
-$HEAD_BOX   = @{ X = 420; Y = 205; W = 820; H = 48 }
+# 머리글 칸은 위아래로 넉넉히 잡는다 — 카톡이 서랍 위쪽 광고 띠(「톡 자동 백업」,
+# 높이 64)를 날마다 넣었다 뺐다 한다. 띠가 있으면 방 이름 y≈228, 탭 y≈293.
+# 없으면 둘 다 64 씩 올라간다(실측 2026-12-11: 띠가 빠져 고정 칸이 탭 글씨
+# '사진/동영상' 을 읽고 남의 방이라며 그날 첨부를 통째로 놓쳤다).
+$HEAD_BOX   = @{ X = 420; Y = 130; W = 820; H = 200 }
+$HEAD_Y_BANNER = 228
+# 머리글을 읽은 뒤 Get-DrawerRoomName 이 정한다: 띠 있음 0, 없음 -64 쯤.
+$script:HeadDy = 0
 $LIST_BOX   = @{ X = 0;   Y = 140; W = 370; H = 940 }
 $LIST_CLICK_X = 185
 
@@ -782,7 +789,19 @@ function Get-DrawerRoomName {
     $shot = Save-Shot 'head'
     $lines = Get-BoxOcr $shot $HEAD_BOX
     if (-not $lines -or $lines.Count -eq 0) { return $null }
-    # 머리글은 한 줄이다. 여럿이 잡히면 가장 긴 것을 쓴다.
+    # 칸이 넓어 광고 띠·탭 글씨도 함께 잡힌다. 우리 방 이름과 맞는 줄을 먼저 찾고,
+    # 그 줄의 높이로 띠가 있는지(=탭이 어디 있는지)를 정한다.
+    foreach ($l in $lines) {
+        if (Test-SameRoom $l.text $Room) {
+            $script:HeadDy = [int]$l.y - $HEAD_Y_BANNER
+            if ([Math]::Abs($script:HeadDy) -lt 20) { $script:HeadDy = 0 }
+            if ($script:HeadDy -ne 0) {
+                Write-Log ("  머리글 높이 y={0} — 광고 띠가 없는 배치로 보고 탭을 {1} 옮겨 누릅니다" -f $l.y, $script:HeadDy)
+            }
+            return $l.text
+        }
+    }
+    # 맞는 줄이 없으면 가장 긴 줄(=남의 방 이름일 가능성이 큼)을 돌려준다.
     ($lines | Sort-Object { $_.text.Length } -Descending | Select-Object -First 1).text
 }
 
@@ -865,7 +884,7 @@ try {
         # 것이라 한 화면을 놓치는 것과 그날을 통째로 놓치는 것의 차이가 크다.
         try {
             Write-Log "── [$tab] 탭 ──"
-            if (-not (Invoke-Click $TAB_X[$tab] $TAB_Y "$tab 탭" -Always)) {
+            if (-not (Invoke-Click $TAB_X[$tab] ($TAB_Y + $script:HeadDy) "$tab 탭" -Always)) {
                 Write-Log "  탭을 누르지 못했습니다 — 건너뜁니다" 'WARN'
                 continue
             }
