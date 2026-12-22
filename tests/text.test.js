@@ -19,8 +19,9 @@ const T = require("../web/text.js");
 
 test("esc: 태그와 따옴표를 모두 막는다", () => {
   assert.equal(T.esc("<script>"), "&lt;script&gt;");
-  // 따옴표를 빼먹으면 속성 안에 넣을 때 빠져나간다 — 이 파일은 href 를 그렇게 만든다.
+  // 따옴표를 빼먹으면 속성 안에 넣을 때 빠져나간다 — 큰따옴표·작은따옴표 모두 막는다.
   assert.equal(T.esc('a"b'), "a&quot;b");
+  assert.equal(T.esc("a'b"), "a&#39;b");
   assert.equal(T.esc("a&b"), "a&amp;b");
   // & 를 먼저 바꿔야 한다. 나중에 바꾸면 &lt; 가 &amp;lt; 로 두 번 바뀐다.
   assert.equal(T.esc("<&>"), "&lt;&amp;&gt;");

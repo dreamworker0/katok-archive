@@ -138,7 +138,7 @@ async function settle(cond, why) {
 async function visit(idb, data, onRead, extra) {
   const reads = {};
   const got = { started: null, digests: null, ai: null };
-  const element = () => ({ innerHTML: "", hidden: false, classList: { add() {}, remove() {} }, onclick: null });
+  const element = () => ({ innerHTML: "", hidden: false, classList: { add() {}, remove() {} }, onclick: null, focus() {} });
   let authCb = null;
   const sandbox = {
     console: { warn() {}, log() {}, error() {} },
@@ -279,7 +279,7 @@ test("AI 주석이 안 열려도 화면은 뜬다 — 빈 목록으로 건넨다
     return { get: () => Promise.reject(new Error("permission-denied")) };
   } };
   const got = { started: null, digests: null, ai: null };
-  const element = () => ({ innerHTML: "", hidden: false, classList: { add() {}, remove() {} }, onclick: null });
+  const element = () => ({ innerHTML: "", hidden: false, classList: { add() {}, remove() {} }, onclick: null, focus() {} });
   let authCb = null;
   const sandbox = {
     console: { warn() {}, log() {}, error() {} }, setTimeout, clearTimeout, indexedDB: idb,
@@ -474,4 +474,55 @@ test("끝내 판이 맞지 않으면 섞인 목록 대신 오류를 낸다", asy
   });
   assert.ok(items instanceof Error || (items && items.message), "오류여야 한다");
   assert.match(String(items.message), /다시 열어/);
+});
+
+test("명부에서 빠진 계정이 옛 클레임을 들고 로그인하면 캐시와 클레임을 정리한다", async () => {
+  const idb = fakeIndexedDB();
+  await visit(idb, archiveData("h1"));
+  await settle(() => idb._stores.bundles && idb._stores.bundles.size > 0, "먼저 캐시가 차 있어야 한다");
+
+  let claimCalls = 0;
+  let tokenRefreshes = 0;
+  const staleUser = {
+    email: "Removed@Example.com",
+    displayName: "제외됨",
+    getIdTokenResult: () => Promise.resolve({ claims: { member: true } }),
+    getIdToken: (force) => { if (force) tokenRefreshes += 1; return Promise.resolve("tok"); },
+  };
+  let authCb = null;
+  const element = () => ({ innerHTML: "", hidden: false, classList: { add() {}, remove() {} }, onclick: null, focus() {} });
+  const reads = {};
+  const sandbox = {
+    console: { warn() {}, log() {}, error() {} },
+    setTimeout, clearTimeout,
+    indexedDB: idb,
+    document: { getElementById: element, querySelector: element },
+    location: { reload() {} },
+    FIREBASE_CONFIG: { storageBucket: "b" },
+    ArchiveImages: { useStorage() {} },
+    ArchiveApp: { start() {} },
+    firebase: {
+      initializeApp() {},
+      app: () => ({
+        functions: () => ({
+          httpsCallable: (name) => () => {
+            if (name === "ensureClaim") claimCalls += 1;
+            return Promise.resolve({ data: { member: false, cleared: true } });
+          },
+        }),
+      }),
+      auth: Object.assign(() => ({
+        setPersistence() {},
+        onAuthStateChanged(cb) { authCb = cb; },
+      }), { Auth: { Persistence: { LOCAL: "local" } } }),
+      firestore: Object.assign(() => fakeFirestore({ members: {}, claims: {} }, reads),
+        { FieldValue: { serverTimestamp: () => 0 } }),
+    },
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(SRC, sandbox, { filename: "boot.js" });
+  authCb(staleUser);
+
+  await settle(() => idb._stores.bundles.size === 0 && claimCalls === 1 && tokenRefreshes === 1,
+    "비멤버 로그인 시 캐시를 비우고 남은 클레임을 걷어내야 한다");
 });

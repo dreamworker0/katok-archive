@@ -242,7 +242,15 @@ service cloud.firestore {
       return t > request.time - duration.value(48, 'h')
         && t < request.time + duration.value(24, 'h');
     }
-    function usageEventOk() {
+    function usageVisitIdOk(eventId, day) {
+      let parts = eventId.split('_');
+      return parts.size() >= 4
+        && parts[0] == 'v'
+        && parts[1] == day
+        && parts[2].matches('^([01][0-9]|2[0-3])$')
+        && eventId == 'v_' + day + '_' + parts[2] + '_' + callerEmail();
+    }
+    function usageEventOk(eventId) {
       let d = request.resource.data;
       return d.type is string
         && d.day is string
@@ -250,15 +258,23 @@ service cloud.firestore {
         && usageDayOk(d.day)
         && ((d.type == 'visit'
               && d.keys().hasOnly(['type', 'day', 'by'])
-              && d.by == callerEmail())
-            || (d.type in ['view', 'search', 'ai']
+              && d.by == callerEmail()
+              && usageVisitIdOk(eventId, d.day))
+            || (d.type == 'view'
+              && d.keys().hasOnly(['type', 'day', 'key'])
+              && d.key in ['summary', 'chronicle', 'timeline', 'graph', 'tags',
+                           'gallery', 'files', 'stats', 'recap', 'mine', 'admin', 'help'])
+            || (d.type == 'ai'
+              && d.keys().hasOnly(['type', 'day', 'key'])
+              && d.key in ['ask', 'verify', 'cite', 'report'])
+            || (d.type == 'search'
               && d.keys().hasOnly(['type', 'day', 'key'])
               && d.key is string
               && d.key.size() >= 1
               && d.key.size() <= 40));
     }
     match /usageEvents/{eventId} {
-      allow create: if isMember() && usageEventOk();
+      allow create: if isMember() && usageEventOk(eventId);
       allow read: if isAdmin();
       allow update, delete: if false;
     }

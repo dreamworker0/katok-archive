@@ -43,6 +43,11 @@
     return new Date(ms + KST_MS).toISOString().slice(0, 10);
   }
 
+  /** 한국 시각 기준 시(00~23). 접속 기록 문서 ID 에 넣어 시간당 1건으로 묶는다. */
+  function hourOf(ms) {
+    return new Date(ms + KST_MS).toISOString().slice(11, 13);
+  }
+
   function addDays(day, n) {
     return dayOf(Date.parse(day + "T00:00:00+09:00") + n * DAY_MS);
   }
@@ -134,6 +139,7 @@
   api.VIEW_LABEL = VIEW_LABEL;
   api.AI_LABEL = AI_LABEL;
   api.dayOf = dayOf;
+  api.hourOf = hourOf;
   api.addDays = addDays;
   api.normTerm = normTerm;
   api.sameSearch = sameSearch;
@@ -161,8 +167,16 @@
     function send(doc) {
       if (sent >= MAX_PER_PAGE) return;
       sent++;
-      doc.day = dayOf(Date.now());
-      try { col.add(doc).catch(function () {}); } catch (e) { /* 넘긴다 */ }
+      var now = Date.now();
+      doc.day = dayOf(now);
+      try {
+        if (doc.type === "visit") {
+          // 시간당 1건으로 고정해 새로고침 중복·대량 쓰기를 막는다(규칙도 같은 ID 를 요구).
+          col.doc("v_" + doc.day + "_" + hourOf(now) + "_" + email).set(doc).catch(function () {});
+        } else {
+          col.add(doc).catch(function () {});
+        }
+      } catch (e) { /* 넘긴다 */ }
     }
 
     send({ type: "visit", by: email });

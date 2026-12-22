@@ -8,10 +8,12 @@ const assert = require("node:assert");
 const U = require("../web/usage.js");
 const { rollup } = require("../scripts/usage_rollup.js");
 
-test("날짜는 한국 시각으로 자른다", () => {
+test("날짜와 시는 한국 시각으로 자른다", () => {
   // UTC 2026-10-31 15:30 = KST 2026-11-01 00:30
   assert.strictEqual(U.dayOf(Date.UTC(2026, 9, 31, 15, 30)), "2026-11-01");
+  assert.strictEqual(U.hourOf(Date.UTC(2026, 9, 31, 15, 30)), "00");
   assert.strictEqual(U.dayOf(Date.UTC(2026, 9, 31, 14, 59)), "2026-10-31");
+  assert.strictEqual(U.hourOf(Date.UTC(2026, 9, 31, 14, 59)), "23");
   assert.strictEqual(U.addDays("2026-11-01", -1), "2026-10-31");
   assert.strictEqual(U.addDays("2026-12-31", 1), "2027-01-01");
 });

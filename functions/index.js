@@ -342,8 +342,13 @@ exports.ensureClaim = onCall(async (request) => {
   const email = callerEmail(request);
   const snap = await db().collection("members").doc(email).get();
   if (!snap.exists) {
-    // 멤버가 아니면 클레임을 주지 않는다. 신청 화면으로 가야 한다.
-    return { member: false };
+    // 멤버가 아니면 클레임을 주지 않는다. 로컬 명부 삭제 등으로 옛 클레임이 남아
+    // 있으면 즉시 걷어내 Storage(사진·첨부) 접근 틈새를 닫는다.
+    if (request.auth.token.member === true || request.auth.token.admin === true) {
+      await admin.auth().setCustomUserClaims(request.auth.uid, { member: false, admin: false });
+      return { member: false, cleared: true };
+    }
+    return { member: false, cleared: false };
   }
   const role = (snap.data() || {}).role || "user";
   // 구글 계정명을 명부에 맞춰 둔다. 관리 탭이 카톡 표시명 옆에 사람 이름을 보여주는

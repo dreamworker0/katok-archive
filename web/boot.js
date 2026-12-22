@@ -801,6 +801,19 @@
     if (window.ArchiveUsage) window.ArchiveUsage.install(firebase.firestore(), user);
   }
 
+  /** 명부에 없는 계정에 옛 멤버/관리자 클레임이 남아 있으면 조용히 걷어낸다.
+   *  로컬 명부 삭제로 제외된 계정이 Storage(사진·첨부) 토큰을 계속 쓰지 못하게 한다. */
+  function clearStaleClaim(user) {
+    return user.getIdTokenResult().then(function (res) {
+      var c = (res && res.claims) || {};
+      if (c.member !== true && c.admin !== true) return;
+      var fns = firebase.app().functions("asia-northeast3");
+      return fns.httpsCallable("ensureClaim")({}).then(function (r) {
+        if (r && r.data && r.data.cleared) return user.getIdToken(true);
+      });
+    }).catch(function () { /* 신청 화면을 막지 않는다 */ });
+  }
+
   function onSignedIn(user) {
     if (!user.email) {
       gateError("이메일 정보 없음", "Google 계정으로 다시 로그인해 주세요.");
@@ -813,6 +826,9 @@
     db.collection("members").doc(email).get().then(
       function (snap) {
         if (!snap.exists) {
+          // 탈퇴·제외된 계정일 수 있다 — 브라우저 캐시와 남은 Storage 클레임을 정리한다.
+          clearBundleCache();
+          clearStaleClaim(user);
           // 아직 멤버가 아니다 — 신청했는지 보고 폼 또는 대기 화면으로
           db.collection("claims").doc(email).get().then(
             function (claim) {
