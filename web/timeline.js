@@ -698,6 +698,7 @@
         '<span class="tc-meta">' + esc(range) + " · 대화 " + (t.count || 0) + "건" +
         (t.media_count ? " · 사진·첨부 " + t.media_count : "") + "</span>" +
         '<button class="tc-share" type="button" data-share="timeline:' + esc(t.id) +
+        '" data-share-key="' + esc(t.share_key || "") +
         '" data-share-title="' + esc(t.title) + '" aria-label="' + esc("링크 공유 — " + t.title) +
         '">🔗 링크</button></div>' +
         '<h3 class="tc-title">' + hl(esc(t.title)) + "</h3>" +

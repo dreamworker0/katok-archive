@@ -345,6 +345,8 @@ function publishPlan(p) {
     // 붙는다. 한 문서도 더는 안 된다(threadDocs 주석 참고). 그 사이가 여기다.
     // 예전 threads/all 문서는 sync 가 '새 목록에 없는 문서' 로 보고 지운다.
     { name: "threads", docs: p.threadDocs },
+    // 공유 링크 미리보기에 내보낼 제목(functions/share.js 만 읽는다. 규칙은 모두 막음).
+    { name: "shareTitles", docs: [{ id: "all", items: p.shareTitles || [] }] },
     { name: "aiReports", docs: p.aiDocs },
     // 예전 media/all 문서도 마찬가지로 지워진다.
     { name: "media", docs: p.mediaDocs },
@@ -679,6 +681,8 @@ async function main() {
   const recapPath = path.join(PAYLOAD, "my-recap.json");
   const mineRecaps = recapDocsFor(
     fs.existsSync(recapPath) ? readPayload("my-recap.json") : {}, mine);
+  const sharePath = path.join(PAYLOAD, "share-titles.json");
+  const shareTitles = fs.existsSync(sharePath) ? readPayload("share-titles.json") : [];
   /* 이번 실행이 전량인지 먼저 정한다 — 계획 출력에도 그대로 쓴다. */
   const prevState = loadState(STATE_PATH);
   const needFull = FORCE_FULL || !prevState || staleState(prevState, Date.now(), FULL_EVERY_DAYS);
@@ -754,7 +758,7 @@ async function main() {
    * publishPlan 의 긴 주석을 함께 볼 것.
    */
   const { before, activate } = splitPlan(publishPlan({
-    meta, threadDocs, aiDocs, mediaDocs, mineDocs, mineParts, mineRecaps, digestDocs, graph,
+    meta, threadDocs, aiDocs, mediaDocs, mineDocs, mineParts, mineRecaps, digestDocs, graph, shareTitles,
     now: new Date().toISOString(),
   }));
 

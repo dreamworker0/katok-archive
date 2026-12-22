@@ -47,6 +47,7 @@ const adminAlert = require("./admin_alert");
 const askWorker = require("./ask_worker");
 const missedRun = require("./missed_run");
 const claimAlert = require("./claim_alert");
+const approvalMail = require("./approval_mail");
 const LOG_DIR = path.join(ROOT, "logs");
 const PROJECT_ID = "katok-crawling-project";
 
@@ -443,6 +444,9 @@ async function main() {
 
     // 새 열람 신청 — 관리 탭을 열기 전에 관리자가 알도록 (claim_alert.js 머리말).
     claimAlert.start(admin.firestore(), { say, dry: DRY });
+
+    // 승인된 사람에게 메일 (approval_mail.js 머리말).
+    approvalMail.start(admin.firestore(), { say, dry: DRY });
   }
 
   process.on("SIGINT", () => stop(0, "종료 신호 — 감시를 멈춥니다."));

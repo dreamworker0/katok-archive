@@ -28,10 +28,11 @@
  *   없어 이미지가 403 이 된다. 로그인할 때마다 본인이 확인해 받아가게 해서
  *   "어느 경로로 멤버가 됐든 결국 열린다"를 보장한다.
  */
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 const guards = require("./guards");
+const share = require("./share");
 
 admin.initializeApp();
 setGlobalOptions({ region: "asia-northeast3", maxInstances: 3 });
@@ -86,6 +87,20 @@ async function applyClaim(email, isAdmin) {
   await admin.auth().setCustomUserClaims(user.uid, { member: true, admin: !!isAdmin });
   return { applied: true, uid: user.uid };
 }
+
+/* 공유 링크 미리보기 (/s/… — firebase.json rewrites). 로그인 없이 열리는 유일한 함수다.
+ * 내보내는 것은 열쇠가 맞는 주제의 제목 하나뿐이다. 까닭은 share.js 머리말. */
+let shareItems = null, shareAt = 0;
+async function loadShareItems() {
+  if (!shareItems || Date.now() - shareAt > 5 * 60 * 1000) {
+    const snap = await db().collection("shareTitles").doc("all").get();
+    shareItems = (snap.exists && snap.data().items) || [];
+    shareAt = Date.now();
+  }
+  return shareItems;
+}
+exports.sharePage = onRequest({ invoker: "public" },
+  (req, res) => share.handle(req, res, loadShareItems));
 
 exports.approveClaim = onCall(async (request) => {
   const caller = await requireAdmin(request);

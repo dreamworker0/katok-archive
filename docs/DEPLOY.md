@@ -188,6 +188,10 @@ node scripts/approve_claims.js --approve someone@gmail.com
 `config/members.json` 추가 → Custom Claims 부여 → 페이로드 재생성 → Firestore 적재
 까지 한 번에 하고 신청서를 지운다. 신청자는 새로고침하면 들어온다.
 
+승인되면(웹·터미널 모두) 상시 감시가 그 사람에게 메일을 보낸다(`scripts/approval_mail.js`).
+보내는 계정은 `node scripts/approval_mail.js --setup` 으로 한 번 저장하고, `--test` 로 자기
+자신에게 시험해 본다. 저장한 뒤 감시를 다시 시작할 필요는 없다.
+
 | 옵션 | 쓰임 |
 |---|---|
 | `--nickname "홍길동"` | 적어낸 이름이 틀렸을 때 바로잡아 승인 |

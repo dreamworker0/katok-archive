@@ -42,6 +42,7 @@ FILES = [
     ("graph.js", "graph.js"),
     ("images.js", "images.js"),
     ("boot.js", "boot.js"),
+    ("share-go.js", "share-go.js"),   # 공유 주소(/s/…)에서 화면으로 보낸다
     ("firebase-config.js", "firebase-config.js"),
     ("favicon.svg", "favicon.svg"),
     # 설치형(PWA). 배포본에만 넣는다 — site/(로컬 미리보기)는 대화 전문을 임베드하므로

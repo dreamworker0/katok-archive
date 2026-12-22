@@ -23,7 +23,9 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import secrets
 import shutil
 from collections import Counter
 from pathlib import Path
@@ -35,6 +37,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "output"
 CONFIG = ROOT / "config"
 PAYLOAD = ROOT / "firestore-payload"
+# 공유 링크 열쇠의 씨앗. output/ 은 저장소에 안 들어가고 매일 백업된다. 잃으면 이미
+# 건넨 링크의 미리보기에서 제목만 사라진다(링크 자체는 열린다).
+SHARE_SECRET = OUTPUT / "share-secret.txt"
 ASSETS_IMAGES = ROOT / "assets" / "images"
 
 # ────────────────────────── 제외 규칙 ──────────────────────────
@@ -227,6 +232,34 @@ _FP_PLACEHOLDER = "0" * 16
 
 def _nbytes(obj) -> int:
     return len(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+
+def share_key(secret: str, thread_id: str) -> str:
+    """주제 하나의 공유 열쇠. 번호는 차례대로라, 열쇠 없이는 제목을 내주지 않는다."""
+    return hmac.new(secret.encode("utf-8"), ("timeline:" + thread_id).encode("utf-8"),
+                    hashlib.sha256).hexdigest()[:16]
+
+
+def ensure_share_secret() -> None:
+    """씨앗이 없으면 한 번 만든다. 발행 진입점(main)에서만 부른다."""
+    if not SHARE_SECRET.exists():
+        jsonio.write_text_atomic(SHARE_SECRET, secrets.token_hex(32))
+
+
+def share_titles(threads: list[dict], secret: str) -> list[dict]:
+    """미리보기에 내보낼 것 — 열쇠·번호·제목뿐이다. 가린 뒤의 주제에 부른다.
+
+    주제에는 share_key 를 붙여 준다(화면이 링크에 넣는다). 합치며 사라진 번호(was)로
+    건넨 링크도 합친 주제의 제목을 보인다.
+    """
+    if not secret:
+        return []
+    out = []
+    for t in threads:
+        t["share_key"] = share_key(secret, t["id"])
+        for tid in [t["id"], *(t.get("was") or [])]:
+            out.append({"k": share_key(secret, tid), "id": tid, "title": t["title"]})
+    return out
 
 
 def content_hash(*parts) -> str:
@@ -714,11 +747,15 @@ def build_payload() -> dict:
     graph, h4 = pii.mask_tree(graph, allow)
     meta, h5 = pii.mask_tree(meta, allow)
     pii_hits = h1 + h2 + h3 + h4 + h5
+    # 가린 뒤에 붙인다 — 열쇠가 번호처럼 보여 가려지면 링크가 어긋난다.
+    titles = share_titles(threads_pub, SHARE_SECRET.read_text(encoding="utf-8").strip()
+                          if SHARE_SECRET.exists() else "")
     meta["content_hash"] = content_hash(threads_pub, ai_reports, media, digests_pub, graph)
 
     return {
         "meta": meta,
         "threads": threads_pub,
+        "share_titles": titles,
         "ai_reports": ai_reports,
         "media": media,
         "my_messages": my_messages,
@@ -756,6 +793,7 @@ def write_payload(payload: dict) -> None:
 
     dump("meta.json", payload["meta"])
     dump("threads.json", payload["threads"])
+    dump("share-titles.json", payload.get("share_titles") or [])
     dump("ai-reports.json", payload["ai_reports"])
     dump("media.json", payload["media"])
     dump("my-messages.json", payload["my_messages"])
@@ -788,6 +826,7 @@ def write_payload(payload: dict) -> None:
 
 
 def main() -> None:
+    ensure_share_secret()
     payload = build_payload()
     write_payload(payload)
     # 발행 진입점에서만 경고 상태를 남긴다 — 검사가 build_payload 를 불러도 안 바뀐다.

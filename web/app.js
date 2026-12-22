@@ -637,7 +637,13 @@
     put();
   }
 
-  function linkFor(view, id) {
+  /* 배포본에서는 /s/… 를 건넨다 — 카톡 미리보기에 주제 제목이 뜨는 주소다
+   * (functions/share.js). 열쇠가 없으면 종류만 뜬다. 로컬에는 그 함수가 없어 화면
+   * 주소를 그대로 쓴다. */
+  function linkFor(view, id, key) {
+    if (window.ArchiveImages && window.ArchiveImages.mode === "storage" && /^[A-Za-z0-9_-]{1,60}$/.test(id)) {
+      return location.origin + "/s/" + view + "/" + id + (key ? "/" + key : "");
+    }
     // file:// 로 연 미리보기에는 서버가 없어 해시 주소를 쓴다(parseHash 의 옛 링크 길).
     var base = location.protocol === "file:" ? location.href.split(/[?#]/)[0] + "#" : location.origin;
     return base + "/" + view + "?id=" + encodeURIComponent(id);
@@ -665,7 +671,7 @@
   function shareLink(button) {
     var ref = button.getAttribute("data-share") || "", cut = ref.indexOf(":");
     if (cut < 1) return;
-    var url = linkFor(ref.slice(0, cut), ref.slice(cut + 1));
+    var url = linkFor(ref.slice(0, cut), ref.slice(cut + 1), button.getAttribute("data-share-key"));
     var touch = window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
     if (!touch || !navigator.share) { copyLink(url); return; }
     navigator.share({ title: button.getAttribute("data-share-title") || "우리의 기록", url: url })

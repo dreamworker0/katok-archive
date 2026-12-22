@@ -241,6 +241,10 @@
     if (url.protocol !== "http:" && url.protocol !== "https:") return;
     if (isPrivate(url)) return;  // 대화·사진·인증: 캐시 금지
 
+    // 공유 주소(/s/…)는 껍데기가 아니라 화면으로 보내는 징검다리다. "/" 자리에
+    // 담기면 오프라인 첫 화면이 그것으로 바뀐다.
+    if (url.origin === self.location.origin && url.pathname.indexOf("/s/") === 0) return;
+
     if (request.mode === "navigate") {
       event.respondWith(navigationResponse(request));
       return;

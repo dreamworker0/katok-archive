@@ -18,7 +18,8 @@
     "test:rules": "node scripts/test_rules.js"
   },
   "dependencies": {
-    "firebase-admin": "^13.0.0"
+    "firebase-admin": "^13.0.0",
+    "nodemailer": "^10.6.10"
   },
   "devDependencies": {
     "firebase-tools": "^15.24.0",

@@ -319,7 +319,9 @@ class RoutingContractTests(unittest.TestCase):
         for site in fb["hosting"]:
             with self.subTest(site=site["site"]):
                 rules = site.get("rewrites", [])
-                self.assertEqual(len(rules), 1, "화면 경로만 되돌려야 한다")
+                # 공유 미리보기(/s/…)는 함수로 간다. 그 밖에는 화면 경로뿐이어야 한다.
+                self.assertEqual(rules[1:], [{"source": "/s/**", "function": {
+                    "functionId": "sharePage", "region": "asia-northeast3"}}])
                 src = rules[0]["source"]
                 self.assertEqual(rules[0]["destination"], "/index.html")
                 # 모든 경로를 되돌리면 없는 그림까지 200+HTML 이 되어, 무엇이
@@ -370,6 +372,14 @@ class ShareLinkContractTests(unittest.TestCase):
     def test_photo_id_is_the_file_name_not_the_position(self):
         """순서로 적으면 앞 사진이 가려질 때 링크가 다른 사진을 연다."""
         self.assertIn("photoId(it.full)", self.gallery)
+
+    def test_deployed_links_use_the_preview_address(self):
+        self.assertIn('"/s/" + view + "/" + id', self.app)
+        self.assertIn('data-share-key="', self.timeline)
+        sw = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
+        self.assertLess(sw.index('url.pathname.indexOf("/s/") === 0'),
+                        sw.index('request.mode === "navigate"'),
+                        "공유 페이지가 오프라인 껍데기 자리에 담기면 안 된다")
 
     def test_links_to_merged_threads_follow_the_old_id(self):
         self.assertIn("(x.was || []).indexOf(id)", self.app)
