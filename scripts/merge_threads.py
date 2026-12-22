@@ -11,6 +11,8 @@
   topics.json            메시지를 모으고, 제목·요지를 묶음 제안의 것으로
   secondary_categories   보조 분류를 합집합으로(주 분류는 빼고)
   knowledge.json         그래프 근거(evidence)의 사라진 번호를 남는 번호로
+  recap-notes.json       '나의 2026' 글의 근거(sources)도 남는 번호로 — 없는 주제를 대면
+                         발행에서 그 글이 통째로 빠진다
   ai-reports-skipped     묶음에 든 번호를 지운다 — 합친 내용으로 다시 판단한다
   reports·ai-reports     사라진 주제의 .md 는 지우지 않고 백업으로 옮긴다
 
@@ -43,6 +45,7 @@ PROPOSAL = OUTPUT / "same-day-merge.json"
 SECONDARY = OUTPUT / "secondary_categories.json"
 KNOWLEDGE = OUTPUT / "knowledge.json"
 AI_SKIPS = OUTPUT / "ai-reports-skipped.json"
+RECAP_NOTES = OUTPUT / "recap-notes.json"
 REPORTS = OUTPUT / "reports"
 AI_REPORTS = OUTPUT / "ai-reports"
 RETIRED = OUTPUT / "retired-thread-ids.json"
@@ -165,6 +168,16 @@ def fix_side_files(todo: list[dict], bak: Path) -> None:
                 e["evidence"] = list(dict.fromkeys(to_keep.get(i, i) for i in ev))
         write_json(KNOWLEDGE, kn)
 
+    # 근거가 하나라도 발행에 없으면 그 사람 글이 빠진다(build_firestore_payload.recap_payload).
+    # 합쳐져 사라진 번호는 숨긴 것이 아니므로 남는 번호로 잇는다(2026-12-22, 한 분 글이 빠졌다).
+    if RECAP_NOTES.exists():
+        notes = read_json(RECAP_NOTES)
+        for n in notes.values():
+            src = n.get("sources")
+            if isinstance(src, list):
+                n["sources"] = list(dict.fromkeys(to_keep.get(i, i) for i in src))
+        write_json(RECAP_NOTES, notes)
+
     if AI_SKIPS.exists():
         skips = read_json(AI_SKIPS)
         for g in todo:
@@ -237,7 +250,7 @@ def main() -> int:
 
     bak = OUTPUT / f"backup-merge-{date.today():%Y%m%d}"
     bak.mkdir(parents=True, exist_ok=True)
-    for f in (TOPICS, SECONDARY, KNOWLEDGE, AI_SKIPS):
+    for f in (TOPICS, SECONDARY, KNOWLEDGE, AI_SKIPS, RECAP_NOTES):
         if f.exists() and not (bak / f.name).exists():
             shutil.copy2(f, bak / f.name)
     for g in todo:                       # 남는 주제의 옛 보고서도 떠 둔다

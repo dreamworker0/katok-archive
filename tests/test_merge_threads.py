@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 """merge_threads — 지어낸 주제로, 어디서든 돈다."""
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from scripts import merge_threads as mt
+from scripts.jsonio import read_json, write_json
 
 
 def _topics():
@@ -85,6 +88,39 @@ class MergeThreadsTest(unittest.TestCase):
         todo, skipped = mt.plan(_topics(), [_g(["t-998", "t-999"])])
         self.assertEqual(todo, [])
         self.assertTrue(skipped)
+
+
+class SideFilesTest(unittest.TestCase):
+    def test_recap_note_sources_follow_the_kept_thread(self):
+        """합쳐져 사라진 번호를 근거로 댄 '나의 2026' 글이 발행에서 빠지면 안 된다."""
+        from scripts.build_firestore_payload import recap_payload
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            for name in ("SECONDARY", "KNOWLEDGE", "AI_SKIPS", "RETIRED", "REPORTS",
+                         "AI_REPORTS", "RECAP_NOTES"):
+                p = mock.patch.object(mt, name, out / getattr(mt, name).name)
+                p.start()
+                self.addCleanup(p.stop)
+            p = mock.patch("scripts.apply_replies.retire_rewrites")
+            p.start()
+            self.addCleanup(p.stop)
+            write_json(mt.RECAP_NOTES, {
+                "a@example.com": {"note": "글", "themes": ["주제"], "nicknames": ["가람"],
+                                  "sources": ["t-012", "t-011", "t-010"]},
+                "b@example.com": {"note": "글", "nicknames": ["나래"], "sources": ["t-013"]},
+            })
+            topics = _topics()
+            todo, _ = mt.plan(topics, [_g(["t-010", "t-012"])])
+            mt.apply(topics, todo)
+            mt.fix_side_files(todo, out)
+            notes = read_json(mt.RECAP_NOTES)
+        self.assertEqual(notes["a@example.com"]["sources"], ["t-010", "t-011"])
+        self.assertEqual(notes["b@example.com"]["sources"], ["t-013"])
+        members = [{"email": "a@example.com", "nicknames": ["가람"]},
+                   {"email": "b@example.com", "nicknames": ["나래"]}]
+        got = recap_payload(notes, members, {"a@example.com": [], "b@example.com": []},
+                            {t["id"] for t in topics["threads"]})
+        self.assertEqual(sorted(got), ["a@example.com", "b@example.com"])
 
 
 class ProposalTest(unittest.TestCase):
