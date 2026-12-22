@@ -1,0 +1,2 @@
+# 훅은 줄바꿈이 CRLF 면 실행되지 않는다.
+.githooks/* text eol=lf

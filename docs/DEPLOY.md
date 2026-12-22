@@ -165,6 +165,22 @@ firebase deploy --only storage     # Storage 규칙만 (내용이 바뀔 때만)
 firebase deploy --only functions   # 승인·권한 Functions
 ```
 
+### 커밋 안 된 것이 있으면 멈춘다
+
+배포는 작업 폴더를 올린다. 배포되는 자리(`web/` · `functions/` · 규칙 · `firebase.json`)에
+커밋하지 않은 파일이 있으면 `scripts/deploy_guard.py` 가 predeploy 에서 멈춘다. 꼭 그대로
+올려야 하면 `KATOK_DEPLOY_DIRTY=1` 을 준다.
+
+### 공유 링크 미리보기 (`/s/…`)
+
+카톡은 로그인하지 않고 링크를 읽으므로 화면 주소로는 늘 대표 그림만 뜬다. 공유 단추는 대신
+`/s/timeline/<번호>/<열쇠>` 를 건네고, `sharePage` 함수(`functions/share.js`)가 제목이 담긴
+페이지를 준다. 밖으로 나가는 것은 **주제 제목 하나**다. 사진·첨부는 종류만 보인다.
+
+- 열쇠는 `output/share-secret.txt` 로 만든다. 이 파일을 잃으면 이미 건넨 링크에서 제목이 사라진다.
+- 제목은 적재할 때 `shareTitles/all` 에 올라간다(규칙상 아무도 못 읽고 함수만 읽는다).
+- 함수를 고쳤으면 `firebase deploy --only functions:sharePage`. 새로 만들 때는 호스팅보다 먼저 올린다.
+
 ---
 
 ## 열람 신청 · 승인

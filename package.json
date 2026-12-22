@@ -14,7 +14,7 @@
     "claims": "node scripts/approve_claims.js",
     "watch:refresh": "node scripts/refresh_watcher.js",
     "watch:refresh:once": "node scripts/refresh_watcher.js --once",
-    "deploy": "python -m scripts.build_hosting && firebase deploy",
+    "deploy": "python -m scripts.deploy_guard && python -m scripts.build_hosting && firebase deploy",
     "test:rules": "node scripts/test_rules.js"
   },
   "dependencies": {

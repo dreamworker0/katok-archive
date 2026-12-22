@@ -1,0 +1,11 @@
+#!/bin/sh
+# 저장소가 공개라 실명·연락처가 커밋되기 전에 막는다. 10초쯤 걸린다.
+# 켜기(새로 받은 곳에서 한 번): git config core.hooksPath .githooks
+PYTHONIOENCODING=utf-8 python -m unittest tests.test_repo_is_publishable >/tmp/katok-precommit.$$ 2>&1
+code=$?
+if [ $code -ne 0 ]; then
+  cat /tmp/katok-precommit.$$
+  echo "실명 검사에서 걸려 커밋을 멈췄습니다."
+fi
+rm -f /tmp/katok-precommit.$$
+exit $code
