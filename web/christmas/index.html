@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111c15">
+  <meta name="description" content="겨울밤 우체국에서 트리를 꾸미고 올해 함께한 사람에게 크리스마스 엽서를 보내세요.">
+  <title>겨울밤 우체국 · 2026 크리스마스</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="state.js" defer></script>
+  <script src="postcard.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="#top"><span class="brand-seal" aria-hidden="true">✦</span><span>겨울밤 우체국</span></a>
+      <nav aria-label="이벤트">
+        <a class="nav-letter" href="#postcard">엽서 쓰기</a>
+        <button type="button" class="sound" id="sound" aria-pressed="false"><span class="sound-icon" aria-hidden="true">♪</span><span id="sound-label">캐럴 켜기</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-art" aria-hidden="true"><img src="winter-forest.webp" alt="" width="1536" height="1024" fetchpriority="high"></div>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <div class="snowfall" id="snow" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="hero-date"><span aria-hidden="true"></span><time datetime="2026-12-25">CHRISTMAS&nbsp; · &nbsp;2026</time></p>
+          <h1 id="hero-title">겨울밤<br>우체국<span aria-hidden="true">✦</span></h1>
+          <p class="hero-intro">올해 함께 웃었던 순간이 있나요?<br>트리에 장식 하나, 고마운 사람에게 엽서 한 장.</p>
+          <div class="hero-actions">
+            <button class="button button-gold" id="start-tree" type="button"><span class="action-mark" aria-hidden="true">✦</span><span id="start-label">트리 꾸미기</span></button>
+            <a class="button button-quiet" href="#postcard"><span class="envelope-icon" aria-hidden="true"></span>엽서 쓰기</a>
+          </div>
+        </div>
+      </div>
+      <div class="tree-layer" role="group" aria-label="크리스마스 트리 장식 자리">
+        <span class="tree-crown" id="crown" aria-hidden="true">✦</span>
+        <button class="tree-slot slot-1" type="button" aria-label="장식 자리 1"></button>
+        <button class="tree-slot slot-2" type="button" aria-label="장식 자리 2"></button>
+        <button class="tree-slot slot-3" type="button" aria-label="장식 자리 3"></button>
+        <button class="tree-slot slot-4" type="button" aria-label="장식 자리 4"></button>
+        <button class="tree-slot slot-5" type="button" aria-label="장식 자리 5"></button>
+        <button class="tree-slot slot-6" type="button" aria-label="장식 자리 6"></button>
+        <button class="tree-slot slot-7" type="button" aria-label="장식 자리 7"></button>
+      </div>
+      <div class="tree-progress">
+        <span id="tree-status"><strong>0 / 7</strong> 장식</span>
+        <progress id="tree-progress" max="7" value="0" aria-label="트리 장식 진행"></progress>
+        <span id="tree-hint">트리 위의 +를 눌러 장식을 달아요.</span>
+      </div>
+    </section>
+
+    <section class="postcard-section" id="postcard" aria-labelledby="postcard-title">
+      <div class="postcard-inner">
+        <header class="postcard-heading">
+          <span class="postmark" aria-hidden="true">✳</span>
+          <div><h2 id="postcard-title">크리스마스 엽서</h2><p>올해 전하고 싶었던 한마디를 적어 보세요.</p></div>
+        </header>
+        <div class="postcard-workbench">
+          <div class="letter-editor">
+            <div class="name-fields">
+              <label>받는 사람<input id="letter-to" type="text" maxlength="216" placeholder="예: 우리 멤버들에게" autocomplete="off"></label>
+              <label>보내는 사람<input id="letter-from" type="text" maxlength="216" placeholder="이름 또는 별명" autocomplete="off"></label>
+            </div>
+            <label class="message-label" for="letter-message">하고 싶은 말 <span id="message-count">0 / 100</span></label>
+            <textarea id="letter-message" maxlength="1200" rows="4" placeholder="덕분에 올해가 조금 더 따뜻했어요."></textarea>
+            <fieldset class="themes">
+              <legend>엽서 색</legend>
+              <label class="theme-option"><input type="radio" name="theme" value="paper" checked><span class="swatch paper"></span>크림</label>
+              <label class="theme-option"><input type="radio" name="theme" value="pine"><span class="swatch pine"></span>숲</label>
+              <label class="theme-option"><input type="radio" name="theme" value="cranberry"><span class="swatch cranberry"></span>크랜베리</label>
+            </fieldset>
+            <div class="postcard-actions">
+              <button class="button button-ink" id="save-card" type="button">이미지 저장</button>
+              <button class="button button-outline" id="share-card" type="button" hidden>공유하기</button>
+            </div>
+            <p class="share-instructions">저장한 엽서 이미지를 카카오톡에 첨부해 보낼 수 있어요.</p>
+          </div>
+          <figure class="letter-preview">
+            <canvas id="card" width="900" height="1060" role="img" aria-label="엽서 이미지 미리보기">엽서 이미지 미리보기</canvas>
+            <figcaption>엽서 미리보기</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer"><span aria-hidden="true">✦</span><span>겨울밤 우체국</span><time datetime="2026-12-25">2026.12.25</time></footer>
+
+  <dialog id="ornament-dialog" aria-labelledby="ornament-title" aria-describedby="ornament-help">
+    <div class="dialog-heading">
+      <div><h2 id="ornament-title">장식 고르기</h2><p id="ornament-help">이 가지에 달고 싶은 장식을 골라요.</p></div>
+      <form method="dialog"><button class="dialog-close" aria-label="닫기" value="cancel" autofocus>×</button></form>
+    </div>
+    <div class="ornament-options" id="ornament-options"></div>
+    <button class="remove-ornament" id="remove-ornament" type="button" hidden>이 자리 비우기</button>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="no-script">트리를 꾸미고 엽서를 만들려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+</body>
+</html>
