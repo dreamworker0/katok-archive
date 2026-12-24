@@ -94,6 +94,21 @@ class DrawerGridTest(unittest.TestCase):
         self.assertEqual(len(result["cards"]), 7)
         self.assertTrue(all(c["y"] == 480 for c in result["cards"]))
 
+    def test_slightly_clipped_bottom_row_is_skipped(self):
+        """아래가 조금만 잘린 행도 누르면 목록이 밀려 앞선 선택이 다 풀린다(2026-12-25)."""
+        for cut, want in ((38, 10), (13, 10), (5, 15)):
+            img, draw = _canvas()
+            bottom = PANE[1] + PANE[3]
+            tops = [bottom - 225 + cut - 480, bottom - 225 + cut - 240, bottom - 225 + cut]
+            for top in tops:
+                for i in range(5):
+                    x = 425 + i * 264
+                    draw.rectangle([x, top, x + 248, top + 224], outline=(229, 229, 229))
+            with self.subTest(cut=cut), tempfile.TemporaryDirectory() as tmp:
+                result = find_cards(_save(img, tmp, "cut.png"), PANE)
+                self.assertEqual(len(result["rows"]), 3, result["rows"])
+                self.assertEqual(len(result["cards"]), want)
+
     def test_empty_pane(self):
         img, _ = _canvas()
         with tempfile.TemporaryDirectory() as tmp:

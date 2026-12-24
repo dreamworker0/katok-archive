@@ -53,6 +53,17 @@ MIN_CARD_W = 90
 CIRCLE_DX = 23
 CIRCLE_DY = 25
 
+# 이보다 많이 잘린 행은 누르지 않는다(px).
+# 아래가 잘린 행의 카드를 누르면 카톡이 그 행을 다 보이게 하려고 **목록을 잘린
+# 만큼 밀어 올린다.** 그러면 다음 클릭은 동그라미가 아니라 카드 본문에 맞고, 본문
+# 클릭은 '추가' 가 아니라 '그것만 선택' 이라 앞서 고른 것이 모두 풀린다. 저장되는 것은
+# 마지막 한두 장뿐인데 로그에는 'N개 선택' 이라 찍힌다.
+# 실측 2026-12-25(지난 기록 전부): 11px 까지 잘린 화면은 고른 것이 다 저장됐고(67/67),
+# 13px 부터는 거의 다 모자랐다. 12-23~24 에는 파일 탭 첫 화면이 38px 잘려 새 첨부
+# 6개를 이틀 놓쳤다. 예전 문턱은 높이의 25%(파일 카드 56px)였다.
+# 건너뛴 행은 다음 화면(약 398px 아래)에서 온전히 보이므로 거기서 고른다.
+MAX_CUT = 8
+
 
 def _pixels(img: Image.Image) -> list[float]:
     # Pillow 14 에서 getdata 가 사라진다. 새 이름을 쓰되 예전 버전에서도 돌게 둔다 —
@@ -160,8 +171,8 @@ def find_cards(
         band = _runs(
             _col_mins(view.crop((0, top, pw, top + height))), white_min, MIN_CARD_W
         )
-        # 스크롤 때문에 잘린 행은 동그라미가 패널 밖이라 누를 수 없다.
-        partial = height < tall * 0.75
+        # 위가 잘리면 동그라미가 패널 밖이고, 아래가 잘리면 누를 때 목록이 밀린다.
+        partial = tall - height > MAX_CUT
         rows.append(
             {"y": py + top, "h": height, "cols": len(band), "partial": partial}
         )
