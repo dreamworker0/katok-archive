@@ -439,7 +439,10 @@ def sarangbang_payload(raw: dict, nicknames: set[str]) -> dict | None:
              "lines": [{"seat": ln["seat"], "text": ln["text"]}
                        for ln in g["lines"] if ln["seat"] in seats]}
             for g in raw.get("talk") or []]
-    return {"people": people, "talk": talk}
+    # 주제를 누르면 찾을 말. 적지 않은 주제는 이름 그대로 찾고, 빈 글자는 누를 수 없다.
+    shown = {t for p in people for t in p["topics"]}
+    search = {k: v for k, v in (raw.get("search") or {}).items() if k in shown}
+    return {"people": people, "talk": talk, "search": search}
 
 
 def build_my_messages(messages: list[dict], members: list[dict]) -> dict[str, list[dict]]:

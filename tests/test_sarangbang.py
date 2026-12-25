@@ -36,6 +36,11 @@ class SarangbangPayloadTest(unittest.TestCase):
         self.assertEqual([p["name"] for p in got["people"]], ["가나다"])
         self.assertNotIn("nicknames", got["people"][0])
 
+    def test_search_words_are_published_only_for_topics_still_shown(self):
+        raw = {**RAW, "search": {"첫 인사": "", "사라진 주제": "낱말"}}
+        self.assertEqual(bfp.sarangbang_payload(raw, {"가나다"})["search"], {"첫 인사": ""})
+        self.assertEqual(bfp.sarangbang_payload(RAW, {"가나다"})["search"], {})
+
     def test_nobody_left_means_no_document(self):
         self.assertIsNone(bfp.sarangbang_payload(RAW, set()))
         self.assertIsNone(bfp.sarangbang_payload({}, {"가나다"}))

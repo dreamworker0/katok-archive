@@ -15,7 +15,7 @@ import { setSound, isOn, state, renderSong, blip } from './sound.js';
 
 /** 사랑방을 연다. 사람과 이야기는 로그인한 회원만 읽는 문서에서 받아 온다(entry.js).
  *  여기 적힌 코드는 공개된다 — 이름이나 말풍선 글을 적지 않는다. */
-export function start({ people, talk: talks }) {
+export function start({ people, talk: talks, search = {} }) {
 const PEOPLE = {}, TALK = {};
 for (const p of people) if (SPOTS[p.seat]) PEOPLE[p.seat] = { name: p.name, topics: p.topics || [], g: p.group, look: p.look };
 // 빠진 사람이 있으면 그 사람의 말도 빼고, 아무도 없는 모임은 접는다.
@@ -121,8 +121,13 @@ ren.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.cli
 const OPT = [['hair', '머리', HAIR], ['hc', '머리색', HAIRC], ['skin', '피부', SKIN], ['top', '옷', TOP], ['tc', '옷 색', TOPC], ['acc', '소품', ACC]];
 // 눈사람이나 가로등이 앞을 막는 자리는 옆에서 본다
 const SIDE = { s17: 0.65, s19: 1.2, s20: 0.55, s41: 0.15 };
+// 주제를 누르면 본편에서 찾는다. 뒤로 오면 보던 사람이 다시 열리게 자리 번호를 주소에 남긴다.
+function topicLink(s, p) {
+  const q = search[s] ?? s; if (!q) return null;
+  const a = document.createElement('a'); a.href = '/timeline?q=' + encodeURIComponent(q); a.textContent = s; a.setAttribute('aria-label', `${s} 관련 글 찾기`); a.onclick = () => history.replaceState(null, '', '#' + p.id); return a;
+}
 function open(p) {
-  if (sel && sel !== p) leave(sel); sel = p; p.setSolo(true); $('#note').hidden = true; document.querySelectorAll('nav button[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === p.group)); $('#find').hidden = true; p.joy = 2.2; pop(p, 1); lastTouch = clock; const el = $('#card'); el.hidden = false; $('#card h2').textContent = p.info.name; $('#card .where').textContent = TALK[p.group].label; $('#card ul').innerHTML = ''; p.info.topics.forEach((s) => { const li = document.createElement('li'); li.textContent = s; $('#card ul').append(li); });
+  if (sel && sel !== p) leave(sel); sel = p; p.setSolo(true); $('#note').hidden = true; document.querySelectorAll('nav button[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === p.group)); $('#find').hidden = true; p.joy = 2.2; pop(p, 1); lastTouch = clock; const el = $('#card'); el.hidden = false; $('#card h2').textContent = p.info.name; $('#card .where').textContent = TALK[p.group].label; $('#card ul').innerHTML = ''; let links = 0; p.info.topics.forEach((s) => { const li = document.createElement('li'), a = topicLink(s, p); if (a) { links++; li.append(a); } else li.textContent = s; $('#card ul').append(li); }); $('#card .tip').hidden = !links;
   const o = $('#card .opts'); o.innerHTML = ''; for (const [k, name, list] of OPT) { const b = document.createElement('button'); b.type = 'button'; const show = () => { const x = list[p.L[k]]; b.innerHTML = `<small>${name}</small>` + (x[0] === '#' ? `<i style="background:${x}"></i>` : `<span>${x}</span>`); }; show(); b.onclick = () => { p.L[k] = (p.L[k] + 1) % list.length; p.dress(); p.changed = true; p.joy = 1.2; show(); saved[p.id] = { ...p.L }; try { localStorage.setItem('sarangbang-look', JSON.stringify(saved)); } catch { } }; o.append(b); }
   p.root.getWorldPosition(v);  const c = new T.Vector3(v.x, v.y + p.hip + 0.72, v.z), small = innerWidth < 700, az = SIDE[p.id] ?? T.MathUtils.clamp(((p.root.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI + 0.25, -0.2, 1.7), d = fitDist(1.35, small ? 1.75 : 1.25), a2 = orbit(new T.Vector3(), az, 1.26, 1); if (small) c.y -= 0.55; else c.add(new T.Vector3(a2.z, 0, -a2.x).normalize().multiplyScalar(0.55)); seen = d; start(c, az, 1.24, d, 1.2);
   let df = p.spot.yaw - az; df = Math.atan2(Math.sin(df), Math.cos(df)); p.turn = Math.abs(df) > 0.95 ? p.spot.yaw - df + Math.sign(df) * 0.55 : undefined;
@@ -162,4 +167,5 @@ goTo('all', still ? 0.01 : 3.2); window.dioSpeed = (n) => { if (n) { auto = fals
 if (still) { if (Q.has('dpr')) { dpr = +Q.get('dpr'); size(); } window.dio = { cam, ray, quick(sec) { for (let i = 0; i < sec * 20; i++) step(0.05); scene.updateMatrixWorld(); cam.updateMatrixWorld(); }, crowd, scene, gtao: () => gtao, bloom: () => bloom, goTo, cheer, P, open, groups, info: () => ren.info.render, seek(sec, fps = 20) { const n = Math.round(sec * fps); for (let i = 0; i < n; i++) step(1 / fps); ren.shadowMap.needsUpdate = true; draw(); return clock; } }; window.dio.seek(0.2); }
 else requestAnimationFrame((t) => { prev = t; loop(t); });
 document.body.classList.add('ready');
+const back = P[location.hash.slice(1)]; if (back) { open(back); history.replaceState(null, '', location.pathname + location.search); }
 }
