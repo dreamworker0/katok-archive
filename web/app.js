@@ -459,6 +459,8 @@
     var html = [
       '<button type="button" data-view="recap">나의 2026 돌아보기</button>',
       '<button type="button" data-view="chronicle">2026 우리의 이야기</button>',
+      // 사랑방은 따로 선 화면이고 회원 자료를 읽는다 — 로그인이 없는 로컬 미리보기에는 없다.
+      state.session ? '<button type="button" data-mobile-action="sarangbang">우리의 사랑방</button>' : "",
       '<button type="button" data-view="graph">관계망</button>',
       '<button type="button" data-view="tags">태그</button>',
       '<button type="button" data-view="files">첨부파일</button>',
@@ -816,6 +818,7 @@
         var kind = action.getAttribute("data-mobile-action");
         if (kind === "theme") toggleTheme();
         else if (kind === "font") cycleFont();
+        else if (kind === "sarangbang") location.href = "/sarangbang/";
         else if (kind === "signout" && state.session) {
           state.session.signOut();
         }

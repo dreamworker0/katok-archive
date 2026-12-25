@@ -49,6 +49,7 @@
         '</div>' +
         '<div class="chronicle-banner__btns">' + recapBtn +
         '<button type="button" class="chronicle-banner__btn" data-view="chronicle">3D 연말전 들어가기 ★</button>' +
+        (state.session ? '<a class="chronicle-banner__btn chronicle-banner__btn--recap" href="/sarangbang/">우리의 사랑방 놀러 가기 ♪</a>' : "") +
         '</div>' +
         '</section>',
         '<section class="archive-welcome">' +

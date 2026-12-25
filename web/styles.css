@@ -93,6 +93,7 @@ button, input, select { font: inherit; }
   font-weight: 800; letter-spacing: .12em; }
 .tab { width: 100%; border: 0; border-radius: 11px; padding: 7px 12px;
   color: var(--ink-soft); background: transparent; cursor: pointer; text-align: left; font-size: 14px; }
+a.tab { display: block; text-decoration: none; }
 .tab:hover { color: var(--ink); background: var(--surface-2); }
 .tab.active { color: color-mix(in srgb, var(--accent) 78%, var(--ink));
   background: var(--accent-soft); font-weight: 800; }

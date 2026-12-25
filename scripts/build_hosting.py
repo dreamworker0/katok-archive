@@ -51,7 +51,7 @@ FILES = [
     ("sw.js", "sw.js"),
     ("pwa.js", "pwa.js"),
 ]
-STATIC_DIRS = ("art", "icons", "christmas")
+STATIC_DIRS = ("art", "icons", "christmas", "sarangbang")
 
 FORBIDDEN = ("data.js", "assets")
 

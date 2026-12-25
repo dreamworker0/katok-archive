@@ -244,6 +244,9 @@
     // 공유 주소(/s/…)는 껍데기가 아니라 화면으로 보내는 징검다리다. "/" 자리에
     // 담기면 오프라인 첫 화면이 그것으로 바뀐다.
     if (url.origin === self.location.origin && url.pathname.indexOf("/s/") === 0) return;
+    // 따로 선 화면(사랑방·겨울밤 우체국)도 같은 까닭으로 "/" 자리에 담기면 안 된다.
+    if (url.origin === self.location.origin && request.mode === "navigate" &&
+        /^\/(?:sarangbang|christmas)(?:\/|$)/.test(url.pathname)) return;
 
     if (request.mode === "navigate") {
       event.respondWith(navigationResponse(request));

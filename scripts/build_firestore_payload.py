@@ -9,6 +9,7 @@
   threads.json         스레드 요약 — 멤버가 보는 본문(원문 대신)
   media.json           사진·첨부 목록 — 멤버 읽기
   my-messages.json     멤버별 '내가 쓴 글' — 본인만 읽기
+  sarangbang.json      사랑방(3D)에 세울 사람과 말풍선 — 멤버 읽기(sarangbang_payload)
   my-recap.json        멤버별 '나의 2026' 한 사람 글 — 본인만 읽기(recap_payload)
   digests.json         주제별 지식 문서
   graph.json           지식 그래프(노드·엣지 벌크 2문서)
@@ -418,6 +419,29 @@ def recap_payload(notes: dict, members: list[dict], my_messages: dict,
     return out
 
 
+SARANGBANG = OUTPUT / "sarangbang.json"
+
+
+def sarangbang_payload(raw: dict, nicknames: set[str]) -> dict | None:
+    """사랑방(web/sarangbang)에 세울 사람과 말풍선 중 지금 실어도 되는 것만.
+
+    `nicknames` 는 이번 발행 명단이다. 글 공개를 끄거나 제외된 사람은 명단에 없으므로
+    캐릭터와 말풍선이 함께 빠진다. 대조에 쓴 대화명 목록은 싣지 않는다.
+    Firestore 는 배열 안의 배열을 못 담아 말풍선도 객체로 둔다.
+    """
+    people = [{k: p[k] for k in ("seat", "name", "group", "topics", "look")}
+              for p in raw.get("people") or []
+              if nicknames.intersection(p.get("nicknames") or [])]
+    if not people:
+        return None
+    seats = {p["seat"] for p in people}
+    talk = [{"key": g["key"], "label": g["label"],
+             "lines": [{"seat": ln["seat"], "text": ln["text"]}
+                       for ln in g["lines"] if ln["seat"] in seats]}
+            for g in raw.get("talk") or []]
+    return {"people": people, "talk": talk}
+
+
 def build_my_messages(messages: list[dict], members: list[dict]) -> dict[str, list[dict]]:
     """멤버별로 '본인이 쓴 글'만 모은다.
 
@@ -740,6 +764,11 @@ def build_payload() -> dict:
     # 본인만 읽지만 AI 가 쓴 글이라 가린다 — 본문에 연락처가 옮겨졌을 수 있다.
     my_recap, _hm = pii.mask_tree(my_recap, allow)
 
+    room = sarangbang_payload(
+        build_site._read_json(SARANGBANG) if SARANGBANG.exists() else {},
+        {p["nickname"] for p in data["stats"]["participants"]})
+    room, _hs = pii.mask_tree(room, allow)
+
     threads_pub, h1 = pii.mask_tree(threads_pub, allow)
     ai_reports, _hr = pii.mask_tree(ai_reports, allow)
     digests_pub, h2 = pii.mask_tree(data["digests"], allow)
@@ -760,6 +789,7 @@ def build_payload() -> dict:
         "media": media,
         "my_messages": my_messages,
         "my_recap": my_recap,
+        "sarangbang": room,
         "digests": digests_pub,
         "graph": graph,
         "members": members,
@@ -798,6 +828,8 @@ def write_payload(payload: dict) -> None:
     dump("media.json", payload["media"])
     dump("my-messages.json", payload["my_messages"])
     dump("my-recap.json", payload.get("my_recap") or {})
+    if payload.get("sarangbang"):
+        dump("sarangbang.json", payload["sarangbang"])
     dump("digests.json", payload["digests"])
     dump("graph.json", payload["graph"])
     dump("members.json", payload["members"])

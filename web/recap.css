@@ -282,6 +282,7 @@
   border: 1.5px solid rgba(244, 199, 107, .75);
   box-shadow: 0 0 18px rgba(244, 199, 107, .18);
 }
+a.chronicle-banner__btn { text-align: center; text-decoration: none; }
 .chronicle-banner__btn--recap:hover { background: rgba(244, 199, 107, .14); }
 /* 사이드바 표시 — 연대기 탭의 '2026' 표시와 같은 모양 */
 .tab[data-view="recap"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -383,7 +383,10 @@ function publishPlan(p) {
     { name: "messagesSource", docs: [] },
     // ── 여기부터가 새 판이다. 위가 다 끝나야 켠다. ──
     // meta 의 updatedAt 은 매번 달라진다. 마지막 발행 시각을 남기는 자리다 (1건).
-    { name: "meta", docs: [{ id: "archive", ...p.meta, updatedAt: p.now }] },
+    // 사랑방(web/sarangbang) 문서도 이 단계에 함께 싣는다. meta 를 따로 맞추면 전량
+    // 동기화가 '목록에 없는 문서' 로 보고 서로를 지운다.
+    { name: "meta", docs: [{ id: "archive", ...p.meta, updatedAt: p.now }]
+      .concat(p.sarangbang ? [{ id: "sarangbang", ...p.sarangbang }] : []) },
   ];
 }
 
@@ -683,6 +686,8 @@ async function main() {
     fs.existsSync(recapPath) ? readPayload("my-recap.json") : {}, mine);
   const sharePath = path.join(PAYLOAD, "share-titles.json");
   const shareTitles = fs.existsSync(sharePath) ? readPayload("share-titles.json") : [];
+  const roomPath = path.join(PAYLOAD, "sarangbang.json");
+  const sarangbang = fs.existsSync(roomPath) ? readPayload("sarangbang.json") : null;
   /* 이번 실행이 전량인지 먼저 정한다 — 계획 출력에도 그대로 쓴다. */
   const prevState = loadState(STATE_PATH);
   const needFull = FORCE_FULL || !prevState || staleState(prevState, Date.now(), FULL_EVERY_DAYS);
@@ -695,7 +700,8 @@ async function main() {
   const docCount = 1 + threadDocs.length + aiDocs.length + mediaDocs.length + digestDocs.length + 2;
   console.log("적재 계획 (문서 수)");
   console.log(`  meta 1 / threads ${threadDocs.length}문서 (${threads.length}건) / aiReports ${aiDocs.length}문서 (${aiReports.length}편) / media ${mediaDocs.length}문서 (${media.length}건)`);
-  console.log(`  digests ${digestDocs.length} / graph 2`);
+  console.log(`  digests ${digestDocs.length} / graph 2` +
+    (sarangbang ? ` / 사랑방 1 (${sarangbang.people.length}명)` : ""));
   console.log(`  members ${members.length}명 — 적재하지 않음 (Firestore 가 주인)`);
   const mineMaxParts = mineDocs.reduce((m, d) => Math.max(m, d.parts), 0);
   console.log(`  myMessages ${mineDocs.length}명분 (본인만 읽음)` +
@@ -759,6 +765,7 @@ async function main() {
    */
   const { before, activate } = splitPlan(publishPlan({
     meta, threadDocs, aiDocs, mediaDocs, mineDocs, mineParts, mineRecaps, digestDocs, graph, shareTitles,
+    sarangbang,
     now: new Date().toISOString(),
   }));
 

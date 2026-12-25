@@ -17,6 +17,7 @@ Firebase 프로젝트: `katok-crawling-project`
 [보호] Firestore   주제 요약·보고서·사진 목록 — members/ 명부에 있는 사람만 읽기
                    (대화 원문은 올리지 않는다 — 원문은 이 PC 의 output/ 에만 있다.
                     본인 글만 myMessages/{이메일} 로 본인에게)
+                   사랑방(3D) 사람·말풍선은 meta/sarangbang — 코드(web/sarangbang)에는 이름이 없다
 [보호] Storage     이미지 64장 + 첨부 11개 — 멤버만 인증 요청으로 열람
 [서버] Functions   승인·권한 부여 (asia-northeast3)
 ```

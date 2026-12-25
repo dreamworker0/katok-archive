@@ -220,6 +220,13 @@ test("발행 계획: meta 가 마지막이다 — 새 판은 내용이 다 올�
     "2026-09-05T23:40:00.000Z");
 });
 
+test("사랑방 문서는 meta 와 같은 단계에 싣는다 — 전량 동기화가 서로를 지우지 않게", () => {
+  const metaOf = (p) => up.publishPlan(p).find((s) => s.name === "meta").docs;
+  assert.deepEqual(metaOf({ ...payloadOf("x"), sarangbang: { people: [], talk: [] } })
+    .map((d) => d.id), ["archive", "sarangbang"]);
+  assert.deepEqual(metaOf(payloadOf("x")).map((d) => d.id), ["archive"]);
+});
+
 test("splitPlan: 켜는 단계(meta)를 앞 단계와 가른다", () => {
   const { before, activate } = up.splitPlan(up.publishPlan(payloadOf("새것")));
   assert.equal(activate.name, "meta");
