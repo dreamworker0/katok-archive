@@ -74,8 +74,17 @@ function moveCam(dt) {
   if (fly) { fly.t = Math.min(1, fly.t + dt / fly.sec); const e = fly.t < 0.5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2, L = T.MathUtils.lerp; ctl.target.lerpVectors(fly.c0, fly.c1, e); cam.position.copy(orbit(ctl.target, L(fly.a[0], fly.b[0], e), L(fly.a[1], fly.b[1], e), L(fly.a[2], fly.b[2], e))); if (fly.t === 1) { fly = null; swing = 0; } }
   else if (!calm && !still && clock - lastTouch > 9 && !sel) { swing += dt; const a = Math.cos(swing * 0.13) * 0.00055 * (dt * 60); cam.position.sub(ctl.target).applyAxisAngle(new T.Vector3(0, 1, 0), a).add(ctl.target); }
   ctl.update();
-  // 한 사람을 볼 때는 그 앞을 가리는 것을 그리지 않는다
-  const nr = sel ? Math.max(1, cam.position.distanceTo(ctl.target) - 1.75) : 1; if (Math.abs(nr - cam.near) > 0.01) { cam.near = nr; cam.updateProjectionMatrix(); }
+  clearWay();
+}
+// 한 사람을 가까이 볼 때 그 앞을 가리는 사람만 잠시 숨긴다.
+// 카메라 앞쪽을 통째로 자르면(near) 축소했을 때 방과 바닥까지 잘려 나간다.
+const ln = new T.Line3(), hd = new T.Vector3(), on = new T.Vector3(); let seen = 0;
+function clearWay() {
+  const near = sel && cam.position.distanceTo(ctl.target) < seen * 1.35; if (near) { sel.headPos(hd); hd.y -= 0.1; ln.set(cam.position, hd); }
+  for (const p of all) {
+    let gone = false; if (near && p !== sel) { p.headPos(v); v.y -= 0.1; ln.closestPointToPoint(v, true, on); gone = on.distanceTo(hd) > 0.55 && on.distanceTo(v) < 0.95; }
+    if (gone !== !!p.gone) { p.gone = gone; world.seatShade(p.id, !gone); }
+  }
 }
 let swing = 0; ctl.addEventListener('start', () => { fly = null; lastTouch = clock; }); ctl.addEventListener('end', () => { lastTouch = clock; });
 
@@ -106,14 +115,16 @@ function place() {
 }
 // ── 고르기·꾸미기
 const ray = new T.Raycaster(), mp = new T.Vector2(); let hover = null, down = null;
-const pick = (e) => { mp.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.layers.enableAll(); ray.setFromCamera(mp, cam); return ray.intersectObjects(all.flatMap((p) => p.parts), false)[0]?.object.userData.person || null; };
+const pick = (e) => { mp.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.layers.enableAll(); ray.setFromCamera(mp, cam); return ray.intersectObjects(all.flatMap((p) => (p.gone ? [] : p.parts)), false)[0]?.object.userData.person || null; };
 let mv = 0; ren.domElement.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons || performance.now() - mv < 70) return; mv = performance.now(); hover = pick(e); ren.domElement.style.cursor = hover ? 'pointer' : 'grab'; });
 ren.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }); ren.domElement.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 7) return; const p = pick(e); if (p) open(p); else if (sel) close(); });
 const OPT = [['hair', '머리', HAIR], ['hc', '머리색', HAIRC], ['skin', '피부', SKIN], ['top', '옷', TOP], ['tc', '옷 색', TOPC], ['acc', '소품', ACC]];
+// 눈사람이나 가로등이 앞을 막는 자리는 옆에서 본다
+const SIDE = { s17: 0.65, s19: 1.2, s20: 0.55, s41: 0.15 };
 function open(p) {
   if (sel && sel !== p) leave(sel); sel = p; p.setSolo(true); $('#note').hidden = true; document.querySelectorAll('nav button[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === p.group)); $('#find').hidden = true; p.joy = 2.2; pop(p, 1); lastTouch = clock; const el = $('#card'); el.hidden = false; $('#card h2').textContent = p.info.name; $('#card .where').textContent = TALK[p.group].label; $('#card ul').innerHTML = ''; p.info.topics.forEach((s) => { const li = document.createElement('li'); li.textContent = s; $('#card ul').append(li); });
   const o = $('#card .opts'); o.innerHTML = ''; for (const [k, name, list] of OPT) { const b = document.createElement('button'); b.type = 'button'; const show = () => { const x = list[p.L[k]]; b.innerHTML = `<small>${name}</small>` + (x[0] === '#' ? `<i style="background:${x}"></i>` : `<span>${x}</span>`); }; show(); b.onclick = () => { p.L[k] = (p.L[k] + 1) % list.length; p.dress(); p.changed = true; p.joy = 1.2; show(); saved[p.id] = { ...p.L }; try { localStorage.setItem('sarangbang-look', JSON.stringify(saved)); } catch { } }; o.append(b); }
-  p.root.getWorldPosition(v);  const c = new T.Vector3(v.x, v.y + p.hip + 0.72, v.z), small = innerWidth < 700, az = T.MathUtils.clamp(((p.root.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI + 0.25, -0.2, 1.7), d = fitDist(1.35, small ? 1.75 : 1.25), a2 = orbit(new T.Vector3(), az, 1.26, 1); if (small) c.y -= 0.55; else c.add(new T.Vector3(a2.z, 0, -a2.x).normalize().multiplyScalar(0.55)); start(c, az, 1.24, d, 1.2);
+  p.root.getWorldPosition(v);  const c = new T.Vector3(v.x, v.y + p.hip + 0.72, v.z), small = innerWidth < 700, az = SIDE[p.id] ?? T.MathUtils.clamp(((p.root.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI + 0.25, -0.2, 1.7), d = fitDist(1.35, small ? 1.75 : 1.25), a2 = orbit(new T.Vector3(), az, 1.26, 1); if (small) c.y -= 0.55; else c.add(new T.Vector3(a2.z, 0, -a2.x).normalize().multiplyScalar(0.55)); seen = d; start(c, az, 1.24, d, 1.2);
   let df = p.spot.yaw - az; df = Math.atan2(Math.sin(df), Math.cos(df)); p.turn = Math.abs(df) > 0.95 ? p.spot.yaw - df + Math.sign(df) * 0.55 : undefined;
 }
 // 고른 사람만 따로 그리다가, 놓아주면 다시 무리에 합친다
@@ -148,7 +159,7 @@ let prev = 0; function loop(now) {
 }
 const st = VIEWS.all; quality(still ? Q.get('still') !== 'low' : innerWidth > 700 && (navigator.hardwareConcurrency || 4) >= 8); { const d = fitDist(st[3], st[4]); ctl.target.copy(st[0]); cam.position.copy(orbit(st[0], still ? st[1] : st[1] - 0.45, still ? st[2] : st[2] - 0.2, still ? d : d * 1.35)); }
 goTo('all', still ? 0.01 : 3.2); window.dioSpeed = (n) => { if (n) { auto = false; dpr = n; size(); } return { dpr, avg: ft / fn }; }; window.dioMusic = { state, renderSong };
-if (still) { if (Q.has('dpr')) { dpr = +Q.get('dpr'); size(); } window.dio = { crowd, scene, gtao: () => gtao, bloom: () => bloom, goTo, cheer, P, open, groups, info: () => ren.info.render, seek(sec, fps = 20) { const n = Math.round(sec * fps); for (let i = 0; i < n; i++) step(1 / fps); ren.shadowMap.needsUpdate = true; draw(); return clock; } }; window.dio.seek(0.2); }
+if (still) { if (Q.has('dpr')) { dpr = +Q.get('dpr'); size(); } window.dio = { cam, ray, quick(sec) { for (let i = 0; i < sec * 20; i++) step(0.05); scene.updateMatrixWorld(); cam.updateMatrixWorld(); }, crowd, scene, gtao: () => gtao, bloom: () => bloom, goTo, cheer, P, open, groups, info: () => ren.info.render, seek(sec, fps = 20) { const n = Math.round(sec * fps); for (let i = 0; i < n; i++) step(1 / fps); ren.shadowMap.needsUpdate = true; draw(); return clock; } }; window.dio.seek(0.2); }
 else requestAnimationFrame((t) => { prev = t; loop(t); });
 document.body.classList.add('ready');
 }
