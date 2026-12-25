@@ -429,7 +429,8 @@ def sarangbang_payload(raw: dict, nicknames: set[str]) -> dict | None:
     캐릭터와 말풍선이 함께 빠진다. 대조에 쓴 대화명 목록은 싣지 않는다.
     Firestore 는 배열 안의 배열을 못 담아 말풍선도 객체로 둔다.
     """
-    people = [{k: p[k] for k in ("seat", "name", "group", "topics", "look")}
+    # 기관(org)은 본인이나 초대한 사람이 방에서 밝힌 경우만 적혀 있어, 없을 수 있다.
+    people = [{k: p[k] for k in ("seat", "name", "org", "group", "topics", "look") if k in p}
               for p in raw.get("people") or []
               if nicknames.intersection(p.get("nicknames") or [])]
     if not people:

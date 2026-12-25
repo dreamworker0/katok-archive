@@ -37,6 +37,11 @@ class SarangbangPayloadTest(unittest.TestCase):
         self.assertEqual([p["name"] for p in got["people"]], ["가나다"])
         self.assertNotIn("nicknames", got["people"][0])
 
+    def test_workplace_is_published_only_where_it_is_known(self):
+        known = {**RAW["people"][0], "org": "가상복지관"}
+        got = bfp.sarangbang_payload({**RAW, "people": [known, RAW["people"][1]]}, {"가나다", "라마바"})
+        self.assertEqual([p.get("org") for p in got["people"]], ["가상복지관", None])
+
     def test_search_words_are_published_only_for_topics_still_shown(self):
         raw = {**RAW, "search": {"첫 인사": "", "사라진 주제": "낱말"}}
         self.assertEqual(bfp.sarangbang_payload(raw, {"가나다"})["search"], {"첫 인사": ""})

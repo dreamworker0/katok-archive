@@ -17,7 +17,7 @@ import { setSound, isOn, state, renderSong, blip } from './sound.js';
  *  여기 적힌 코드는 공개된다 — 이름이나 말풍선 글을 적지 않는다. */
 export function start({ people, talk: talks, search = {} }) {
 const PEOPLE = {}, TALK = {};
-for (const p of people) if (SPOTS[p.seat]) PEOPLE[p.seat] = { name: p.name, topics: p.topics || [], g: p.group, look: p.look };
+for (const p of people) if (SPOTS[p.seat]) PEOPLE[p.seat] = { name: p.name, org: p.org || '', topics: p.topics || [], g: p.group, look: p.look };
 // 빠진 사람이 있으면 그 사람의 말도 빼고, 아무도 없는 모임은 접는다.
 for (const g of talks) if (Object.values(PEOPLE).some((p) => p.g === g.key)) TALK[g.key] = { label: g.label, lines: g.lines.filter((l) => PEOPLE[l.seat]).map((l) => [l.seat, l.text]) };
 for (const id in PEOPLE) if (!TALK[PEOPLE[id].g]) delete PEOPLE[id];
@@ -41,16 +41,18 @@ const all = Object.values(P); scene.updateMatrixWorld(true); const crowd = new C
 // ── 이야기 나누기: 모임마다 한 사람씩 돌아가며 말한다
 const layer = $('#bubbles'), v = new T.Vector3(), R = rng(9);
 const groups = Object.entries(TALK).map(([key, g], n) => {
-  const ids = Object.keys(PEOPLE).filter((i) => PEOPLE[i].g === key), el = document.createElement('div'); el.className = 'bubble'; el.innerHTML = '<b></b><span></span>'; layer.append(el);
+  const ids = Object.keys(PEOPLE).filter((i) => PEOPLE[i].g === key), el = document.createElement('div'); el.className = 'bubble'; el.innerHTML = '<b></b><small></small><span></span>'; layer.append(el);
   const c = ids.reduce((a, i) => a.add(P[i].root.position), new T.Vector3()).multiplyScalar(1 / ids.length); ids.forEach((i) => { P[i].group = key; });
   return { key, ...g, ids, el, c, i: -1, wait: 0.4 + n * 0.5, left: 0, who: null };
 });
-const tags = all.map((p) => { const e = document.createElement('div'); e.className = 'tag'; e.textContent = p.info.name; layer.append(e); return e; });
+// 이름 밑에 기관 이름을 적는다. 어디인지 모르는 사람은 이름만 둔다.
+function named(e, p) { e.textContent = p.info.name; if (p.info.org) { const s = document.createElement('small'); s.textContent = p.info.org; e.append(s); } }
+const tags = all.map((p) => { const e = document.createElement('div'); e.className = 'tag'; named(e, p); layer.append(e); return e; });
 function talk(dt) {
   for (const g of groups) {
     if (g.who) { g.left -= dt; if (g.left <= 0) { g.last = g.who; g.who = null; g.wait = 0.35 + R() * 0.7; g.el.classList.remove('on'); } continue; }
     g.wait -= dt; if (g.wait > 0 || !g.lines.length) continue;
-    g.i = (g.i + 1) % g.lines.length; const [id, text] = g.lines[g.i]; g.who = P[id]; g.who.gest = (R() * 3) | 0; g.vis = focus === g.key || (focus === 'all' && groups.filter((o) => o !== g && o.who && o.vis).length < (innerWidth < 700 ? 3 : 5)); g.left = 2.3 + text.length * 0.075; g.el.children[0].textContent = g.who.info.name; g.el.children[1].textContent = text; g.el.classList.add('on'); blip(id, focus === g.key);
+    g.i = (g.i + 1) % g.lines.length; const [id, text] = g.lines[g.i]; g.who = P[id]; g.who.gest = (R() * 3) | 0; g.vis = focus === g.key || (focus === 'all' && groups.filter((o) => o !== g && o.who && o.vis).length < (innerWidth < 700 ? 3 : 5)); g.left = 2.3 + text.length * 0.075; g.el.children[0].textContent = g.who.info.name; g.el.children[1].textContent = g.who.info.org; g.el.children[2].textContent = text; g.el.classList.add('on'); blip(id, focus === g.key);
     const h = g.who.headPos(new T.Vector3()); h.y += 0.3; for (const j of g.ids) if (P[j] !== g.who) { if (!P[j].spot.sing) P[j].lookAt(h); if (R() < 0.3) setTimeout(() => { P[j].joy = 1 + R(); if (R() < 0.45) pop(P[j]); }, 900 + R() * 900); }
     const o = P[g.ids.filter((j) => j !== id)[(R() * (g.ids.length - 1)) | 0]]; if (o && !g.who.spot.sing) { const q = o.headPos(new T.Vector3()); q.y += 0.3; g.who.lookAt(q); }
   }
@@ -111,7 +113,7 @@ function place() {
     for (const o of done) if (Math.abs(x - o.x) < (bw + o.w) / 2 + 6 && y > o.y - o.h - 8 && y - bh < o.y + 8) y = o.y - o.h - 10;
     y = Math.max(bh + (small ? 112 : 12), y); if (done.some((o) => Math.abs(x - o.x) < (bw + o.w) / 2 && y > o.y - o.h && y - bh < o.y)) { g.el.style.opacity = 0; continue; } done.push({ x, y, w: bw, h: bh }); shown++; g.el.style.opacity = ''; g.el.style.setProperty('--tail', `${Math.max(16, Math.min(bw - 16, px - x + bw / 2))}px`); g.el.style.transform = `translate(${x - bw / 2}px,${y - bh}px)`;
   }
-  all.forEach((p, i) => { const e = tags[i], on = !(sel && p !== sel) && (p === hover || p === sel || (focus !== 'all' && p.group === focus && !groups.some((g) => g.who === p))); e.classList.toggle('on', on); if (!on) return; p.headPos(v); v.y += 0.84; v.project(cam); e.style.transform = `translate(-50%,-100%) translate(${(v.x + 1) / 2 * w}px,${(1 - v.y) / 2 * h}px)`; });
+  all.forEach((p, i) => { const e = tags[i], on = !(sel && p !== sel) && (p === hover || p === sel || (focus !== 'all' && p.group === focus && !groups.some((g) => g.who === p))); e.classList.toggle('on', on); e.classList.toggle('me', p === hover || p === sel); if (!on) return; p.headPos(v); v.y += 0.84; v.project(cam); e.style.transform = `translate(-50%,-100%) translate(${(v.x + 1) / 2 * w}px,${(1 - v.y) / 2 * h}px)`; });
 }
 // ── 고르기·꾸미기
 const ray = new T.Raycaster(), mp = new T.Vector2(); let hover = null, down = null;
@@ -127,7 +129,7 @@ function topicLink(s, p) {
   const a = document.createElement('a'); a.href = '/timeline?q=' + encodeURIComponent(q); a.textContent = s; a.style.cssText = 'color:inherit;text-decoration:none'; a.setAttribute('aria-label', `${s} 관련 글 찾기`); a.onclick = () => history.replaceState(null, '', '#' + p.id); return a;
 }
 function open(p) {
-  if (sel && sel !== p) leave(sel); sel = p; p.setSolo(true); $('#note').hidden = true; document.querySelectorAll('nav button[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === p.group)); $('#find').hidden = true; p.joy = 2.2; pop(p, 1); lastTouch = clock; const el = $('#card'); el.hidden = false; $('#card h2').textContent = p.info.name; $('#card .where').textContent = TALK[p.group].label; $('#card ul').innerHTML = ''; let links = 0; p.info.topics.forEach((s) => { const li = document.createElement('li'), a = topicLink(s, p); if (a) { links++; li.append(a); } else li.textContent = s; $('#card ul').append(li); }); const tip = $('#card .tip'); if (tip) tip.hidden = !links;
+  if (sel && sel !== p) leave(sel); sel = p; p.setSolo(true); $('#note').hidden = true; document.querySelectorAll('nav button[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === p.group)); $('#find').hidden = true; p.joy = 2.2; pop(p, 1); lastTouch = clock; const el = $('#card'); el.hidden = false; named($('#card h2'), p); $('#card .where').textContent = TALK[p.group].label; $('#card ul').innerHTML = ''; let links = 0; p.info.topics.forEach((s) => { const li = document.createElement('li'), a = topicLink(s, p); if (a) { links++; li.append(a); } else li.textContent = s; $('#card ul').append(li); }); const tip = $('#card .tip'); if (tip) tip.hidden = !links;
   const o = $('#card .opts'); o.innerHTML = ''; for (const [k, name, list] of OPT) { const b = document.createElement('button'); b.type = 'button'; const show = () => { const x = list[p.L[k]]; b.innerHTML = `<small>${name}</small>` + (x[0] === '#' ? `<i style="background:${x}"></i>` : `<span>${x}</span>`); }; show(); b.onclick = () => { p.L[k] = (p.L[k] + 1) % list.length; p.dress(); p.changed = true; p.joy = 1.2; show(); saved[p.id] = { ...p.L }; try { localStorage.setItem('sarangbang-look', JSON.stringify(saved)); } catch { } }; o.append(b); }
   p.root.getWorldPosition(v);  const c = new T.Vector3(v.x, v.y + p.hip + 0.72, v.z), small = innerWidth < 700, az = SIDE[p.id] ?? T.MathUtils.clamp(((p.root.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI + 0.25, -0.2, 1.7), d = fitDist(1.35, small ? 1.75 : 1.25), a2 = orbit(new T.Vector3(), az, 1.26, 1); if (small) c.y -= 0.55; else c.add(new T.Vector3(a2.z, 0, -a2.x).normalize().multiplyScalar(0.55)); seen = d; start(c, az, 1.24, d, 1.2);
   let df = p.spot.yaw - az; df = Math.atan2(Math.sin(df), Math.cos(df)); p.turn = Math.abs(df) > 0.95 ? p.spot.yaw - df + Math.sign(df) * 0.55 : undefined;
@@ -136,9 +138,17 @@ function open(p) {
 function leave(p) { p.turn = undefined; p.setSolo(false); if (p.changed) { p.changed = false; crowd.build(); } }
 function close() { if (sel) leave(sel); sel = null; $('#card').hidden = true; goTo(focus, 1.1); }
 $('#card .x').onclick = close; addEventListener('keydown', (e) => { if (e.key === 'Escape' && sel) close(); });
-// 이름으로 찾기
-for (const k in TALK) { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = TALK[k].label; for (const p of all.filter((q) => q.group === k)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = p.info.name; b.onclick = () => open(p); d.append(b); } $('#find .list').append(h, d); }
-$('#find h2').textContent = `함께하는 ${all.length}명`; $('#who').onclick = () => { if (sel) close(); $('#find').hidden = !$('#find').hidden; }; $('#find .x').onclick = () => { $('#find').hidden = true; };
+// 이름이나 기관으로 찾기
+const found = [];
+for (const k in TALK) { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = TALK[k].label; for (const p of all.filter((q) => q.group === k)) { const b = document.createElement('button'); b.type = 'button'; named(b, p); b.onclick = () => open(p); d.append(b); found.push({ b, h, d, words: bare(p.info.name + ' ' + p.info.org) }); } $('#find .list').append(h, d); }
+function bare(s) { return s.normalize('NFC').toLowerCase().replace(/\s+/g, ''); }
+const box = $('#find input'); function sift() {
+  const q = bare(box.value); let n = 0; for (const f of found) { f.b.hidden = !f.words.includes(q); if (!f.b.hidden) n++; }
+  for (const f of found) f.h.hidden = f.d.hidden = [...f.d.children].every((b) => b.hidden);
+  $('#find h2').textContent = q ? `찾은 사람 ${n}명` : `함께하는 ${all.length}명`; $('#find .none').hidden = n > 0;
+}
+box.oninput = sift; box.onkeydown = (e) => { const hit = found.filter((f) => !f.b.hidden); if (e.key === 'Enter' && !e.isComposing && hit.length === 1) { box.blur(); hit[0].b.click(); } };
+sift(); $('#who').onclick = () => { if (sel) close(); const f = $('#find'); f.hidden = !f.hidden; if (!f.hidden) { box.value = ''; sift(); f.scrollTop = 0; if (innerWidth >= 700) box.focus(); } }; $('#find .x').onclick = () => { $('#find').hidden = true; };
 const nav = $('#views'); [['all', '전체 보기'], ...Object.entries(TALK).map(([k, g]) => [k, g.label])].forEach(([k, s]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = k; b.textContent = s; b.onclick = () => { if (sel) leave(sel); sel = null; $('#find').hidden = true; $('#card').hidden = true; lastTouch = clock; goTo(k); }; nav.append(b); });
 $('#cheer').onclick = cheer; $('#hq').onclick = () => { auto = false; quality(!hq); }; 
 // 브라우저는 손을 대기 전에 소리를 막으므로, 처음 누르거나 끌 때 음악을 시작한다. 끈 사람에게는 다시 틀지 않는다.
