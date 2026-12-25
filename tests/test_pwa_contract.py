@@ -349,6 +349,19 @@ class HostingHeaderTests(unittest.TestCase):
                     "no-cache", self._headers_for(hosting, "/").get("Cache-Control")
                 )
 
+    def test_every_view_address_is_never_cached_like_the_entry_point(self):
+        # /timeline 도 같은 index.html 을 받는다. 주소마다 저장 규칙이 다르면 배포 뒤
+        # 옛 화면에 새 app.js 가 붙는다(2026-12-25 사랑방에서 카드가 멈췄다).
+        for hosting in self.config["hosting"]:
+            for rule in hosting["rewrites"]:
+                if rule.get("destination") != "/index.html":
+                    continue
+                with self.subTest(site=hosting["site"], source=rule["source"]):
+                    self.assertEqual(
+                        "no-cache",
+                        self._headers_for(hosting, rule["source"]).get("Cache-Control"),
+                    )
+
     def test_manifest_is_served_as_a_manifest_and_stays_fresh(self):
         for hosting in self.config["hosting"]:
             with self.subTest(site=hosting["site"]):
