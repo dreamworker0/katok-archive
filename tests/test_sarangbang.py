@@ -1,6 +1,7 @@
 """사랑방 — 이름은 회원 자료에만 있고, 공개를 끈 사람은 함께 빠진다."""
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -61,6 +62,13 @@ class SarangbangPageTest(unittest.TestCase):
         self.assertEqual(len(shown), 2)
         for url in shown:
             self.assertTrue((ROOT / "web" / url.split(".web.app/")[1]).is_file(), url)
+
+    def test_page_is_checked_every_time_like_its_program(self):
+        # HTML 만 저장해 두면 옛 화면에 새 app.js 가 붙어 카드가 멈춘다(2026-12-25).
+        sites = json.loads((ROOT / "firebase.json").read_text(encoding="utf-8"))["hosting"]
+        for site in sites:
+            rules = {h["source"]: h["headers"] for h in site["headers"]}
+            self.assertIn({"key": "Cache-Control", "value": "no-cache"}, rules["/sarangbang/"])
 
     def test_only_the_hosted_site_carries_it(self):
         self.assertIn("sarangbang", build_hosting.STATIC_DIRS)
