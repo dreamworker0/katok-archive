@@ -49,6 +49,14 @@ class SarangbangPageTest(unittest.TestCase):
         shell = (ROOT / "web" / "index.hosting.html").read_text(encoding="utf-8")
         self.assertEqual(set(re.findall(sdk, html)), set(re.findall(sdk, shell)))
 
+    def test_share_preview_points_to_a_picture_that_exists(self):
+        # 미리보기는 누구나 본다 — 그림에도 이름과 말풍선 글을 넣지 않는다.
+        html = (ROOT / "web" / "sarangbang" / "index.html").read_text(encoding="utf-8")
+        shown = re.findall(r'(?:og|twitter):image" content="([^"]+)"', html)
+        self.assertEqual(len(shown), 2)
+        for url in shown:
+            self.assertTrue((ROOT / "web" / url.split(".web.app/")[1]).is_file(), url)
+
     def test_only_the_hosted_site_carries_it(self):
         self.assertIn("sarangbang", build_hosting.STATIC_DIRS)
         self.assertNotIn("sarangbang", build_site.STATIC_DIRS)
